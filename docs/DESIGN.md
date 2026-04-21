@@ -172,7 +172,7 @@ backends:
 
 health:
   active:
-    path: /health
+    path: /healthz
     interval: 5s
     timeout: 2s
     healthy_threshold: 2

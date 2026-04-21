@@ -1,7 +1,7 @@
 # Samo MVP Roadmap & Scope
 
-> **Status:** Draft v0.1 — 2026-04-21
-> **Owner:** Bakhrom
+> **Status:** Draft v0.1 — 2026-04-21 \
+> **Owner:** Bakhrom \
 > **Muddat:** Oy 1-5 (MVP) · Diplom himoyasi — Oy 12
 
 ---
@@ -44,15 +44,15 @@ MVP **tayyor** deb sanaladi, agar quyidagi mezonlar birgalikda bajarilsa:
 | HTTP/1.1 reverse proxy | `net/http` ustida, transport tuning |
 | Round Robin balancer | Thread-safe, backend ro'yxati config'dan |
 | Least Connections balancer | Atomic counter bilan active conn tracking |
-| Active health check | HTTP probe (GET /health), interval config'dan |
+| Active health check | HTTP probe (GET /healthz), interval config'dan |
 | Passive health check | Error rate threshold → backend quarantine |
 | TLS termination | Server-side, cert/key fayl yo'llaridan |
 | Graceful shutdown | SIGTERM → drain → exit |
-| Config loader | YAML (`koanf` yoki `viper`) |
+| Config loader | YAML (`koanf`) |
 | Config hot reload | SIGHUP yoki fsnotify (M5'da) |
 | Structured logging | `log/slog`, JSON output |
 | Prometheus metrics | `/metrics` endpoint, asosiy counter/histogram |
-| Unit + integration test | Har package uchun |
+| Unit + integration test | Unit har package uchun; integration alohida tag bilan |
 | Namunaviy config | `configs/example.yaml` |
 | CI pipeline | GitHub Actions: lint + test + build |
 
@@ -90,10 +90,10 @@ Quyidagilar **MVP'ga kirmaydi** — Oy 6+ da ko'rib chiqiladi:
 - GitHub Actions CI (lint: `golangci-lint`, test, build)
 - Config loader skeleton (YAML parsing)
 - Structured logging (`slog` JSON handler, level config'dan)
-- Sodda HTTP listener (`:8080` → 200 OK)
+- Sodda HTTP listener (`:8080` → `/healthz` 200 OK)
 - README.md (build va run ko'rsatmalari)
 
-**Acceptance:** `make build && ./samo -config configs/example.yaml` ishlaydi, 200 OK qaytaradi; CI yashil.
+**Acceptance:** `make build && ./bin/samo -config configs/example.yaml` ishlaydi, `curl /healthz` `200 OK` qaytaradi; CI yashil.
 
 ### M2 — Reverse proxy core (Oy 2)
 
@@ -202,7 +202,7 @@ Har feature uchun uch qatlam mezon: **Funksional**, **Test**, **Observability**.
 ### 6.2 Test piramidasi
 
 - **Unit test:** har package uchun, coverage ≥ 70% (muhim package'lar — ≥ 80%)
-- **Integration test:** `test/integration/` — kritik yo'llar:
+- **Integration test:** `test/integration/` — `//go:build integration` bilan alohida, real binary smoke uchun:
   - proxy → backend round-trip
   - health check state transition
   - config hot reload

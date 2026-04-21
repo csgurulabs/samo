@@ -1,0 +1,49 @@
+# Samo — L7 Load Balancer
+
+> Go'da yozilgan L7 HTTP load balancer. Status: **M1 — Foundation** (skelet + healthz).
+
+## Hozirgi holat
+
+- [x] M1 — Foundation: binary ishga tushadi, `/healthz` endpoint
+- [ ] M2 — Reverse proxy core
+- [ ] M3 — Balancer algorithms
+- [ ] M4 — Health + TLS
+- [ ] M5 — Observability + hot reload
+
+Batafsil: [`docs/MVP-ROADMAP.md`](docs/MVP-ROADMAP.md).
+
+## Talablar
+
+- Go 1.23+
+- Make
+- `golangci-lint` v1.62.0 (lint uchun)
+
+## Build
+
+    make build
+    ./bin/samo -config configs/example.yaml
+
+## Konfiguratsiya
+
+Minimal: [`configs/example.yaml`](configs/example.yaml).
+
+Env overlay: har YAML path'ni `SAMO_` prefiksi va `__` separator bilan override qilish mumkin.
+Masalan: `SAMO_SERVER__LISTEN=:9090 ./bin/samo -config configs/example.yaml`
+
+## Test
+
+    make test           # unit
+    make race           # race detector bilan
+    make test-integration
+    make ci             # lokal'da CI pipeline to'liq
+
+## Loyiha hujjatlari
+
+- [`docs/DESIGN.md`](docs/DESIGN.md) — arxitektura
+- [`docs/MVP-ROADMAP.md`](docs/MVP-ROADMAP.md) — milestone'lar
+- [`docs/adr/`](docs/adr/) — qarorlar (ADR)
+- [`docs/plans/`](docs/plans/) — implementation plan'lari
+
+## Litsenziya
+
+MIT — [`LICENSE`](LICENSE).

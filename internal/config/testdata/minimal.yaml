@@ -1,0 +1,6 @@
+server:
+  listen: ":8080"
+telemetry:
+  log:
+    level: info
+    format: json

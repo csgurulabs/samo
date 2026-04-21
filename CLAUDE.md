@@ -33,7 +33,7 @@
 - **Product nomi:** `samo` (O'zbekcha — "osmon")
 - **Brand (umbrella):** `techguru`
 - **Domen:** `samo.techguru.uz`
-- **GitHub:** `github.com/techguru/samo` (organization ochilishi kerak)
+- **GitHub:** `github.com/techgurulabs/samo`
 
 ---
 
@@ -185,19 +185,19 @@ yechimini ishlab chiqish"
 
 ## Hozirgi status
 
-- [ ] GitHub organization (`techguru`) ochilmagan
+- [x] GitHub remote (`github.com/techgurulabs/samo`) biriktirilgan
 - [ ] Domen `samo.techguru.uz` sozlanmagan
-- [ ] Design document yozilmagan
-- [ ] Repo yaratilmagan
+- [x] Boshlang'ich design hujjatlari yozilgan (`docs/DESIGN.md`, `docs/MVP-ROADMAP.md`, ADR'lar)
+- [x] Repo yaratilgan
 - [ ] Diplom rahbari bilan mavzu tasdiqlanmagan
 
 **Birinchi qadamlar:**
 
-1. GitHub organization `techguru` yaratish
-2. `samo` repo yaratish (private)
-3. `DESIGN.md` yozish (arxitektura, feature list, non-goals)
+1. M1 — Foundation implementatsiyasini boshlash
+2. GitHub Actions CI skeletini repo ichida tayyorlash
+3. Remote push'dan keyin haqiqiy GitHub Actions run'ini tekshirish
 4. Diplom rahbari bilan mavzuni tasdiqlash
-5. CI/CD skelet (GitHub Actions: lint, test, build)
+5. Domen va deploy tayyorgarligini keyingi bosqichda qilish
 
 ---
 

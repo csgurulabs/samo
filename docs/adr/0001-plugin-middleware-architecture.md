@@ -148,7 +148,7 @@ Har middleware package'da `init()`:
 // internal/middleware/ratelimit/ratelimit.go
 package ratelimit
 
-import "github.com/techguru/samo/internal/middleware"
+import "github.com/techgurulabs/samo/internal/middleware"
 
 func init() {
     middleware.Register("ratelimit", New)
@@ -165,10 +165,10 @@ func New(cfg map[string]any) (middleware.Middleware, error) {
 
 ```go
 import (
-    _ "github.com/techguru/samo/internal/middleware/logging"
-    _ "github.com/techguru/samo/internal/middleware/metrics"
-    _ "github.com/techguru/samo/internal/middleware/recovery"
-    _ "github.com/techguru/samo/internal/middleware/ratelimit" // post-MVP
+    _ "github.com/techgurulabs/samo/internal/middleware/logging"
+    _ "github.com/techgurulabs/samo/internal/middleware/metrics"
+    _ "github.com/techgurulabs/samo/internal/middleware/recovery"
+    _ "github.com/techgurulabs/samo/internal/middleware/ratelimit" // post-MVP
 )
 ```
 

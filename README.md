@@ -43,6 +43,16 @@ M2'da faqat `roundrobin` algoritmi mavjud. Qo'shimcha algoritmlar M3 doirasida k
 `/healthz` lokal samo tomonidan javob beriladi va backend'ga uzatilmaydi.
 Barcha backend'lar ishlamasa, mijoz `503 Service Unavailable` + `Retry-After: 5` oladi.
 
+## Demo
+
+Docker Compose bilan 3 backend'li demo:
+
+    make demo-up        # samo + 3 echo backend
+    curl http://127.0.0.1:8080/
+    make demo-down
+
+Batafsil: [`docs/demo.md`](docs/demo.md).
+
 ## Test
 
     make test           # unit

@@ -8,11 +8,16 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/techgurulabs/samo/internal/config"
 )
+
+var nopHandler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	http.Error(w, "nop", http.StatusNotImplemented)
+})
 
 func TestHealthHandler_GET(t *testing.T) {
 	t.Parallel()
@@ -56,7 +61,7 @@ func TestServer_Run_ShutdownOnContextCancel(t *testing.T) {
 	defer cancel()
 
 	errCh := make(chan error, 1)
-	srv := New(testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	srv := New(testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
 
 	go func() {
 		errCh <- srv.Run(ctx)
@@ -87,9 +92,75 @@ func TestServer_Run_PortAlreadyInUse(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	srv := New(testServerConfig(ln.Addr().String()), slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	srv := New(testServerConfig(ln.Addr().String()), slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
 	if err := srv.Run(ctx); err == nil {
 		t.Fatal("Run() error = nil, want non-nil")
+	}
+}
+
+func TestServer_RoutesHealthzLocally_NotToProxy(t *testing.T) {
+	t.Parallel()
+
+	var proxyCalls atomic.Int64
+	proxyHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyCalls.Add(1)
+		http.Error(w, "proxied", http.StatusTeapot)
+	})
+
+	srv := New(testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)), proxyHandler)
+	ts := httptest.NewServer(srv.srv.Handler)
+	t.Cleanup(ts.Close)
+
+	resp, err := http.Get(ts.URL + "/healthz")
+	if err != nil {
+		t.Fatalf("GET /healthz error = %v", err)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		t.Fatalf("io.ReadAll() error = %v", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /healthz status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	if string(body) != `{"status":"ok"}` {
+		t.Fatalf("GET /healthz body = %q, want %q", string(body), `{"status":"ok"}`)
+	}
+
+	if got := proxyCalls.Load(); got != 0 {
+		t.Fatalf("proxy call count after GET /healthz = %d, want %d", got, 0)
+	}
+
+	resp, err = http.Get(ts.URL + "/anything/else")
+	if err != nil {
+		t.Fatalf("GET /anything/else error = %v", err)
+	}
+	resp.Body.Close()
+
+	if got := proxyCalls.Load(); got != 1 {
+		t.Fatalf("proxy call count after GET /anything/else = %d, want %d", got, 1)
+	}
+
+	req, err := http.NewRequest(http.MethodPost, ts.URL+"/healthz", nil)
+	if err != nil {
+		t.Fatalf("http.NewRequest() error = %v", err)
+	}
+
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("POST /healthz error = %v", err)
+	}
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("POST /healthz status = %d, want %d", resp.StatusCode, http.StatusMethodNotAllowed)
+	}
+
+	if got := proxyCalls.Load(); got != 1 {
+		t.Fatalf("proxy call count after POST /healthz = %d, want %d", got, 1)
 	}
 }
 

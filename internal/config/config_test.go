@@ -49,10 +49,20 @@ func TestDefaults_PopulatesNonZero(t *testing.T) {
 	}
 }
 
+func TestDefaults_BalancerRoundRobin(t *testing.T) {
+	t.Parallel()
+
+	cfg := Defaults()
+
+	if cfg.Balancer != "roundrobin" {
+		t.Fatalf("Balancer = %q, want %q", cfg.Balancer, "roundrobin")
+	}
+}
+
 func TestLoader_Load_MinimalYAML(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := New(filepath.Join("testdata", "minimal.yaml")).Load()
+	cfg, err := New(filepath.Join("testdata", "with_backends.yaml")).Load()
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
@@ -77,13 +87,51 @@ func TestLoader_Load_MinimalYAML(t *testing.T) {
 func TestLoader_Load_EnvOverride(t *testing.T) {
 	t.Setenv("SAMO_SERVER__LISTEN", ":9090")
 
-	cfg, err := New(filepath.Join("testdata", "minimal.yaml")).Load()
+	cfg, err := New(filepath.Join("testdata", "with_backends.yaml")).Load()
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
 
 	if cfg.Server.Listen != ":9090" {
 		t.Fatalf("Server.Listen = %q, want %q", cfg.Server.Listen, ":9090")
+	}
+}
+
+func TestLoader_Load_WithBackends(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := New(filepath.Join("testdata", "with_backends.yaml")).Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+
+	if cfg.Balancer != "roundrobin" {
+		t.Fatalf("Balancer = %q, want %q", cfg.Balancer, "roundrobin")
+	}
+
+	if len(cfg.Backends) != 2 {
+		t.Fatalf("len(Backends) = %d, want %d", len(cfg.Backends), 2)
+	}
+
+	if cfg.Backends[0].URL != "http://127.0.0.1:10001" {
+		t.Fatalf("Backends[0].URL = %q, want %q", cfg.Backends[0].URL, "http://127.0.0.1:10001")
+	}
+
+	if cfg.Backends[1].URL != "http://127.0.0.1:10002" {
+		t.Fatalf("Backends[1].URL = %q, want %q", cfg.Backends[1].URL, "http://127.0.0.1:10002")
+	}
+}
+
+func TestLoader_BackendWeightDefaultsToOne(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := New(filepath.Join("testdata", "with_backends.yaml")).Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+
+	if cfg.Backends[1].Weight != 1 {
+		t.Fatalf("Backends[1].Weight = %d, want %d", cfg.Backends[1].Weight, 1)
 	}
 }
 
@@ -109,6 +157,51 @@ func TestValidate(t *testing.T) {
 			},
 			wantContain: "telemetry.log.level invalid",
 		},
+		{
+			name: "no backends",
+			mutate: func(cfg *Config) {
+				cfg.Backends = nil
+			},
+			wantContain: "backends: at least one required",
+		},
+		{
+			name: "invalid backend url",
+			mutate: func(cfg *Config) {
+				cfg.Backends = []BackendConfig{{URL: "://bad", Weight: 1}}
+			},
+			wantContain: "backends[0].url",
+		},
+		{
+			name: "backend url without scheme",
+			mutate: func(cfg *Config) {
+				cfg.Backends = []BackendConfig{{URL: "localhost:8080", Weight: 1}}
+			},
+			wantContain: "scheme must be http or https",
+		},
+		{
+			name: "unsupported balancer",
+			mutate: func(cfg *Config) {
+				cfg.Balancer = "leastconn"
+			},
+			wantContain: "balancer: unsupported",
+		},
+		{
+			name: "duplicate backend url",
+			mutate: func(cfg *Config) {
+				cfg.Backends = []BackendConfig{
+					{URL: "http://127.0.0.1:10001", Weight: 1},
+					{URL: "http://127.0.0.1:10001", Weight: 1},
+				}
+			},
+			wantContain: "backends: duplicate url",
+		},
+		{
+			name: "backend weight too large",
+			mutate: func(cfg *Config) {
+				cfg.Backends = []BackendConfig{{URL: "http://127.0.0.1:10001", Weight: 5000}}
+			},
+			wantContain: "backends[0].weight",
+		},
 	}
 
 	for _, tt := range tests {
@@ -118,6 +211,7 @@ func TestValidate(t *testing.T) {
 			t.Parallel()
 
 			cfg := Defaults()
+			cfg.Backends = []BackendConfig{{URL: "http://127.0.0.1:10001", Weight: 1}}
 			tt.mutate(cfg)
 
 			err := cfg.Validate()

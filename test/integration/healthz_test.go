@@ -54,6 +54,9 @@ telemetry:
   log:
     level: info
     format: json
+balancer: roundrobin
+backends:
+  - url: "http://127.0.0.1:1"
 `, addr)
 	if err := os.WriteFile(configPath, []byte(configContent), 0o600); err != nil {
 		t.Fatalf("os.WriteFile() error = %v", err)

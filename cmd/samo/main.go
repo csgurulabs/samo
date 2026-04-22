@@ -9,7 +9,10 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/techgurulabs/samo/internal/backend"
+	"github.com/techgurulabs/samo/internal/balancer"
 	"github.com/techgurulabs/samo/internal/config"
+	"github.com/techgurulabs/samo/internal/proxy"
 	"github.com/techgurulabs/samo/internal/server"
 	logpkg "github.com/techgurulabs/samo/internal/telemetry/log"
 )
@@ -46,8 +49,27 @@ func main() {
 	slog.SetDefault(logger)
 	logger.Info("samo starting", "version", Version, "listen", cfg.Server.Listen)
 
+	upstreamErrH := proxy.UpstreamErrorHandler(logger)
+	pool, err := backend.NewPool(cfg.Backends, upstreamErrH)
+	if err != nil {
+		logger.Error("pool init failed", "err", err)
+		os.Exit(1)
+	}
+
+	bal, err := balancer.New(cfg.Balancer, pool)
+	if err != nil {
+		logger.Error("balancer init failed", "err", err)
+		os.Exit(1)
+	}
+
+	logger.Info("pool and balancer ready",
+		"backends", len(cfg.Backends),
+		"balancer", bal.Name(),
+	)
+	proxyHandler := proxy.Handler(bal, logger)
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	srv := server.New(cfg.Server, logger)
+	srv := server.New(cfg.Server, logger, proxyHandler)
 	err = srv.Run(ctx)
 	stop()
 	if err != nil {

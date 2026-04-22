@@ -18,10 +18,11 @@ type Server struct {
 	shutdownTimeout time.Duration
 }
 
-// New creates a new HTTP server.
-func New(cfg config.ServerConfig, logger *slog.Logger) *Server {
+// New creates a new HTTP server. proxyHandler handles all paths except /healthz.
+func New(cfg config.ServerConfig, logger *slog.Logger, proxyHandler http.Handler) *Server {
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", HealthHandler())
+	mux.Handle("/", proxyHandler)
 
 	return &Server{
 		srv: &http.Server{

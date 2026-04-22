@@ -1,11 +1,11 @@
 # Samo — L7 Load Balancer
 
-> Go'da yozilgan L7 HTTP load balancer. Status: **M1 — Foundation** (skelet + healthz).
+> Go'da yozilgan L7 HTTP load balancer. Status: **M2 — Reverse proxy core**.
 
 ## Hozirgi holat
 
 - [x] M1 — Foundation: binary ishga tushadi, `/healthz` endpoint
-- [ ] M2 — Reverse proxy core
+- [x] M2 — Reverse proxy core: round robin balancer, backend pool
 - [ ] M3 — Balancer algorithms
 - [ ] M4 — Health + TLS
 - [ ] M5 — Observability + hot reload
@@ -29,6 +29,19 @@ Minimal: [`configs/example.yaml`](configs/example.yaml).
 
 Env overlay: har YAML path'ni `SAMO_` prefiksi va `__` separator bilan override qilish mumkin.
 Masalan: `SAMO_SERVER__LISTEN=:9090 ./bin/samo -config configs/example.yaml`
+
+## Reverse proxy (M2)
+
+`configs/example.yaml` ichida `backends` ro'yxati va `balancer` maydoni e'lon qilinadi:
+
+    balancer: roundrobin
+    backends:
+      - url: "http://127.0.0.1:10001"
+      - url: "http://127.0.0.1:10002"
+
+M2'da faqat `roundrobin` algoritmi mavjud. Qo'shimcha algoritmlar M3 doirasida keladi.
+`/healthz` lokal samo tomonidan javob beriladi va backend'ga uzatilmaydi.
+Barcha backend'lar ishlamasa, mijoz `503 Service Unavailable` + `Retry-After: 5` oladi.
 
 ## Test
 

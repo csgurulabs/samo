@@ -42,6 +42,12 @@ func (l *Loader) Load() (*Config, error) {
 		return nil, fmt.Errorf("config: unmarshal: %w", err)
 	}
 
+	for i := range cfg.Backends {
+		if cfg.Backends[i].Weight == 0 {
+			cfg.Backends[i].Weight = 1
+		}
+	}
+
 	if err := cfg.Validate(); err != nil {
 		return nil, fmt.Errorf("config: validate: %w", err)
 	}
@@ -62,5 +68,6 @@ func defaultsMap() map[string]interface{} {
 		"server.shutdown_timeout":    cfg.Server.ShutdownTimeout,
 		"telemetry.log.level":        cfg.Telemetry.Log.Level,
 		"telemetry.log.format":       cfg.Telemetry.Log.Format,
+		"balancer":                   cfg.Balancer,
 	}
 }

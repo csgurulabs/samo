@@ -1,40 +1,55 @@
+version: "2"
 run:
-  timeout: 5m
   go: "1.23"
-
 linters:
-  disable-all: true
+  default: none
   enable:
+    - bodyclose
     - errcheck
-    - gosimple
+    - gocritic
     - govet
     - ineffassign
-    - staticcheck
-    - unused
-    - bodyclose
     - misspell
-    - gocritic
-    - gofmt
-    - goimports
     - revive
+    - staticcheck
     - unconvert
     - unparam
-
-linters-settings:
-  revive:
+    - unused
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: false
+        - name: error-return
+        - name: error-naming
+        - name: if-return
+        - name: var-declaration
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
     rules:
-      - name: exported
-        disabled: false
-      - name: error-return
-      - name: error-naming
-      - name: if-return
-      - name: var-declaration
-
+      - linters:
+          - errcheck
+          - gocritic
+        path: _test\.go
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
 issues:
-  exclude-rules:
-    - path: _test\.go
-      linters:
-        - errcheck
-        - gocritic
   max-issues-per-linter: 0
   max-same-issues: 0
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

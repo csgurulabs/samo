@@ -6,6 +6,8 @@ import "time"
 type Config struct {
 	Server    ServerConfig    `koanf:"server"`
 	Telemetry TelemetryConfig `koanf:"telemetry"`
+	Balancer  string          `koanf:"balancer"`
+	Backends  []BackendConfig `koanf:"backends"`
 }
 
 // ServerConfig contains HTTP server settings.
@@ -30,6 +32,12 @@ type LogConfig struct {
 	Format string `koanf:"format"`
 }
 
+// BackendConfig contains upstream backend settings.
+type BackendConfig struct {
+	URL    string `koanf:"url"`
+	Weight int    `koanf:"weight"`
+}
+
 // Defaults returns the default M1 configuration values.
 func Defaults() *Config {
 	return &Config{
@@ -48,5 +56,7 @@ func Defaults() *Config {
 				Format: "json",
 			},
 		},
+		Balancer: "roundrobin",
+		Backends: nil,
 	}
 }

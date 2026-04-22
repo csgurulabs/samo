@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"time"
 )
 
@@ -40,6 +41,50 @@ func (c *Config) Validate() error {
 	case "json", "text":
 	default:
 		errs = append(errs, errors.New("telemetry.log.format invalid: must be one of json, text"))
+	}
+
+	if len(c.Backends) == 0 {
+		errs = append(errs, errors.New("backends: at least one required"))
+	}
+
+	if c.Balancer == "" {
+		errs = append(errs, errors.New("balancer: required"))
+	} else {
+		switch c.Balancer {
+		case "roundrobin":
+		default:
+			errs = append(errs, fmt.Errorf("balancer: unsupported %q (allowed: roundrobin)", c.Balancer))
+		}
+	}
+
+	seen := make(map[string]int, len(c.Backends))
+	for i, b := range c.Backends {
+		if b.URL == "" {
+			errs = append(errs, fmt.Errorf("backends[%d].url: required", i))
+		} else {
+			u, err := url.Parse(b.URL)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("backends[%d].url: %w", i, err))
+			} else {
+				if u.Scheme != "http" && u.Scheme != "https" {
+					errs = append(errs, fmt.Errorf("backends[%d].url: scheme must be http or https (got %q)", i, u.Scheme))
+				}
+
+				if u.Host == "" {
+					errs = append(errs, fmt.Errorf("backends[%d].url: host required", i))
+				}
+			}
+
+			if prev, ok := seen[b.URL]; ok {
+				errs = append(errs, fmt.Errorf("backends: duplicate url %q at indexes %d and %d", b.URL, prev, i))
+			} else {
+				seen[b.URL] = i
+			}
+		}
+
+		if b.Weight < 1 || b.Weight > 1000 {
+			errs = append(errs, fmt.Errorf("backends[%d].weight: must be in [1, 1000] (got %d)", i, b.Weight))
+		}
 	}
 
 	return errors.Join(errs...)

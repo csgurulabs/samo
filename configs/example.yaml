@@ -11,7 +11,11 @@ server:
   max_header_bytes: 1048576
   shutdown_timeout: 30s
 
-# Balancing algoritmi. M2'da qo'llab-quvvatlanadi: roundrobin
+# Balancing algoritmi. Qo'llab-quvvatlanadi: roundrobin, leastconn, weighted, iphash
+# - roundrobin: atomic counter, backend'lar orasida teng
+# - leastconn:  eng kam aktiv connection'li backend
+# - weighted:   smooth WRR, per-backend `weight` maydoniga qarab
+# - iphash:     r.RemoteAddr → backend (sticky)
 balancer: roundrobin
 
 # Upstream backend'lar ro'yxati. Har biri URL + optional weight (default: 1).

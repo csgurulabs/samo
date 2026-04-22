@@ -51,9 +51,9 @@ func (c *Config) Validate() error {
 		errs = append(errs, errors.New("balancer: required"))
 	} else {
 		switch c.Balancer {
-		case "roundrobin":
+		case "roundrobin", "leastconn", "weighted", "iphash":
 		default:
-			errs = append(errs, fmt.Errorf("balancer: unsupported %q (allowed: roundrobin)", c.Balancer))
+			errs = append(errs, fmt.Errorf("balancer: unsupported %q (allowed: roundrobin, leastconn, weighted, iphash)", c.Balancer))
 		}
 	}
 

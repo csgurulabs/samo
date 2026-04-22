@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -76,5 +77,91 @@ func TestBackend_ServeHTTP_Forwards(t *testing.T) {
 
 	if rr.Body.String() != "forwarded" {
 		t.Fatalf("body = %q, want %q", rr.Body.String(), "forwarded")
+	}
+}
+
+func TestBackend_Conns_ZeroOnInit(t *testing.T) {
+	t.Parallel()
+
+	u, err := url.Parse("http://127.0.0.1:10001")
+	if err != nil {
+		t.Fatalf("url.Parse() error = %v", err)
+	}
+
+	backend := NewBackend(u, 1, func(http.ResponseWriter, *http.Request, error) {})
+	if got := backend.Conns(); got != 0 {
+		t.Fatalf("Conns() = %d, want %d", got, 0)
+	}
+}
+
+func TestBackend_IncDec_RoundTrip(t *testing.T) {
+	t.Parallel()
+
+	u, err := url.Parse("http://127.0.0.1:10001")
+	if err != nil {
+		t.Fatalf("url.Parse() error = %v", err)
+	}
+
+	backend := NewBackend(u, 1, func(http.ResponseWriter, *http.Request, error) {})
+	for i := 0; i < 5; i++ {
+		backend.IncConns()
+	}
+	for i := 0; i < 5; i++ {
+		backend.DecConns()
+	}
+
+	if got := backend.Conns(); got != 0 {
+		t.Fatalf("Conns() = %d, want %d", got, 0)
+	}
+}
+
+func TestBackend_IncDec_Concurrent(t *testing.T) {
+	t.Parallel()
+
+	u, err := url.Parse("http://127.0.0.1:10001")
+	if err != nil {
+		t.Fatalf("url.Parse() error = %v", err)
+	}
+
+	backend := NewBackend(u, 1, func(http.ResponseWriter, *http.Request, error) {})
+
+	var wg sync.WaitGroup
+	for i := 0; i < 100; i++ {
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 1000; j++ {
+				backend.IncConns()
+				backend.DecConns()
+			}
+		}()
+	}
+
+	wg.Wait()
+
+	if got := backend.Conns(); got != 0 {
+		t.Fatalf("Conns() = %d, want %d", got, 0)
+	}
+}
+
+func TestBackend_Inc_ReturnsNewValue(t *testing.T) {
+	t.Parallel()
+
+	u, err := url.Parse("http://127.0.0.1:10001")
+	if err != nil {
+		t.Fatalf("url.Parse() error = %v", err)
+	}
+
+	backend := NewBackend(u, 1, func(http.ResponseWriter, *http.Request, error) {})
+
+	var last atomic.Int64
+	for i := 0; i < 5; i++ {
+		got := backend.IncConns()
+		prev := last.Load()
+		if got <= prev {
+			t.Fatalf("IncConns() = %d, want > %d", got, prev)
+		}
+		last.Store(got)
 	}
 }

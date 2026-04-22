@@ -5,7 +5,7 @@ LDFLAGS     := -s -w -X main.Version=$(VERSION)
 PKG         := ./...
 COVERAGE    := coverage.out
 
-.PHONY: all build test test-integration race lint fmt vet tidy run clean ci help demo-up demo-down demo-logs
+.PHONY: all build test test-integration race lint fmt vet tidy run clean ci help demo-up demo-down demo-logs load-test
 
 all: lint test build
 
@@ -54,6 +54,23 @@ demo-down: ## Demo stack'ni to'xtatish va tozalash
 
 demo-logs: ## Demo stack log'lari (follow)
 	docker compose -f $(COMPOSE_FILE) logs -f
+
+RATE      ?= 500
+DURATION  ?= 30s
+LOAD_OUT  := test/load/results/$(shell date -u +%Y%m%dT%H%M%SZ).txt
+
+load-test: ## Vegeta-based baseline benchmark (500 qps × 30s default)
+	@command -v vegeta >/dev/null || { echo "vegeta not installed: go install github.com/tsenart/vegeta/v12@latest"; exit 1; }
+	@mkdir -p test/load/results
+	@echo "Rate: $(RATE) qps, Duration: $(DURATION)"
+	@echo "Make sure 'make demo-up' is running."
+	vegeta attack \
+	  -rate=$(RATE) \
+	  -duration=$(DURATION) \
+	  -targets=test/load/targets.txt \
+	  | tee $(LOAD_OUT).bin \
+	  | vegeta report -type=text \
+	  | tee $(LOAD_OUT)
 
 help: ## Mavjud target'lar
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)

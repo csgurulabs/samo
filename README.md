@@ -1,12 +1,12 @@
 # Samo — L7 Load Balancer
 
-> Go'da yozilgan L7 HTTP load balancer. Status: **M2 — Reverse proxy core**.
+> Go'da yozilgan L7 HTTP load balancer. Status: **M3 — Balancer algorithms**.
 
 ## Hozirgi holat
 
 - [x] M1 — Foundation: binary ishga tushadi, `/healthz` endpoint
 - [x] M2 — Reverse proxy core: round robin balancer, backend pool
-- [ ] M3 — Balancer algorithms
+- [x] M3 — Balancer algorithms: leastconn, weighted, iphash + benchmark skeleton
 - [ ] M4 — Health + TLS
 - [ ] M5 — Observability + hot reload
 
@@ -30,18 +30,17 @@ Minimal: [`configs/example.yaml`](configs/example.yaml).
 Env overlay: har YAML path'ni `SAMO_` prefiksi va `__` separator bilan override qilish mumkin.
 Masalan: `SAMO_SERVER__LISTEN=:9090 ./bin/samo -config configs/example.yaml`
 
-## Reverse proxy (M2)
+## Reverse proxy & balancers
 
-`configs/example.yaml` ichida `backends` ro'yxati va `balancer` maydoni e'lon qilinadi:
+Qo'llab-quvvatlanadigan algoritmlar:
 
-    balancer: roundrobin
-    backends:
-      - url: "http://127.0.0.1:10001"
-      - url: "http://127.0.0.1:10002"
+- `roundrobin` — atomic counter, teng taqsimlash (M2)
+- `leastconn` — eng kam aktiv connection (M3)
+- `weighted` — per-backend `weight` bo'yicha SWRR (M3)
+- `iphash` — `r.RemoteAddr` sticky mapping (M3)
 
-M2'da faqat `roundrobin` algoritmi mavjud. Qo'shimcha algoritmlar M3 doirasida keladi.
-`/healthz` lokal samo tomonidan javob beriladi va backend'ga uzatilmaydi.
-Barcha backend'lar ishlamasa, mijoz `503 Service Unavailable` + `Retry-After: 5` oladi.
+Konfiguratsiya namunasi: [`configs/example.yaml`](configs/example.yaml).
+`/healthz` lokal samo tomonidan javob beriladi. Barcha backend'lar ishlamasa — 503 + `Retry-After: 5`.
 
 ## Demo
 
@@ -59,6 +58,15 @@ Batafsil: [`docs/demo.md`](docs/demo.md).
     make race           # race detector bilan
     make test-integration
     make ci             # lokal'da CI pipeline to'liq
+
+## Load test
+
+Minimal baseline (vegeta):
+
+    make demo-up
+    make load-test
+
+Batafsil: [`test/load/README.md`](test/load/README.md).
 
 ## Loyiha hujjatlari
 

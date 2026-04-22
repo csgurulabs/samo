@@ -36,6 +36,8 @@ func Handler(b balancer.Balancer, logger *slog.Logger) http.Handler {
 			return
 		}
 
+		be.IncConns()
+		defer be.DecConns()
 		be.ServeHTTP(w, r)
 	})
 }

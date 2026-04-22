@@ -8,7 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/techgurulabs/samo/internal/backend"
 	"github.com/techgurulabs/samo/internal/balancer"
@@ -179,6 +182,72 @@ func TestUpstreamErrorHandler_WritesBadGateway(t *testing.T) {
 
 	if !strings.Contains(rr.Body.String(), "bad gateway") {
 		t.Fatalf("body = %q, want substring %q", rr.Body.String(), "bad gateway")
+	}
+}
+
+func TestHandler_TracksActiveConns(t *testing.T) {
+	t.Parallel()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(50 * time.Millisecond)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(upstream.Close)
+
+	pool := mustPool(t, []config.BackendConfig{{URL: upstream.URL, Weight: 1}}, io.Discard)
+	handler := Handler(
+		balancer.NewRoundRobin(pool),
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+	)
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	done := make(chan struct{})
+	var maxConns atomic.Int64
+
+	go func() {
+		ticker := time.NewTicker(10 * time.Millisecond)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				if got := pool.Snapshot()[0].Conns(); got > maxConns.Load() {
+					maxConns.Store(got)
+				}
+			}
+		}
+	}()
+
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+			<-start
+
+			req := httptest.NewRequest(http.MethodGet, "http://example.com/", nil)
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+
+			if rr.Code != http.StatusOK {
+				t.Errorf("status = %d, want %d", rr.Code, http.StatusOK)
+			}
+		}()
+	}
+
+	close(start)
+	wg.Wait()
+	close(done)
+
+	if got := maxConns.Load(); got < 2 {
+		t.Fatalf("max Conns() = %d, want >= %d", got, 2)
+	}
+
+	if got := pool.Snapshot()[0].Conns(); got != 0 {
+		t.Fatalf("final Conns() = %d, want %d", got, 0)
 	}
 }
 

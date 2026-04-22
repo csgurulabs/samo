@@ -11,10 +11,11 @@ import (
 
 // Backend represents a single upstream target.
 type Backend struct {
-	url    *url.URL
-	weight int
-	alive  atomic.Bool
-	proxy  *httputil.ReverseProxy
+	url         *url.URL
+	weight      int
+	alive       atomic.Bool
+	activeConns atomic.Int64
+	proxy       *httputil.ReverseProxy
 }
 
 // NewBackend builds a Backend from a parsed URL and weight.
@@ -57,6 +58,15 @@ func (b *Backend) Alive() bool { return b.alive.Load() }
 
 // SetAlive sets the alive flag. Exported so health checkers (M4) and tests can flip it.
 func (b *Backend) SetAlive(v bool) { b.alive.Store(v) }
+
+// IncConns increments the active connection counter and returns the new value.
+func (b *Backend) IncConns() int64 { return b.activeConns.Add(1) }
+
+// DecConns decrements the active connection counter and returns the new value.
+func (b *Backend) DecConns() int64 { return b.activeConns.Add(-1) }
+
+// Conns reports the current active connection count.
+func (b *Backend) Conns() int64 { return b.activeConns.Load() }
 
 // ServeHTTP forwards the request to this backend via the internal ReverseProxy.
 func (b *Backend) ServeHTTP(w http.ResponseWriter, r *http.Request) { b.proxy.ServeHTTP(w, r) }

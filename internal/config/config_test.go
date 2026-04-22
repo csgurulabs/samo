@@ -181,7 +181,7 @@ func TestValidate(t *testing.T) {
 		{
 			name: "unsupported balancer",
 			mutate: func(cfg *Config) {
-				cfg.Balancer = "leastconn"
+				cfg.Balancer = "foo"
 			},
 			wantContain: "balancer: unsupported",
 		},
@@ -221,6 +221,26 @@ func TestValidate(t *testing.T) {
 
 			if !strings.Contains(err.Error(), tt.wantContain) {
 				t.Fatalf("Validate() error = %q, want substring %q", err.Error(), tt.wantContain)
+			}
+		})
+	}
+}
+
+func TestValidate_AllBalancerNamesAllowed(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"roundrobin", "leastconn", "weighted", "iphash"} {
+		name := name
+
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := Defaults()
+			cfg.Balancer = name
+			cfg.Backends = []BackendConfig{{URL: "http://127.0.0.1:10001", Weight: 1}}
+
+			if err := cfg.Validate(); err != nil {
+				t.Fatalf("Validate() error = %v", err)
 			}
 		})
 	}

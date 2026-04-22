@@ -16,7 +16,7 @@ func TestNew_UnknownName(t *testing.T) {
 		{URL: "http://127.0.0.1:10001", Weight: 1},
 	})
 
-	_, err := New("leastconn", pool)
+	_, err := New("foo", pool)
 	if err == nil {
 		t.Fatal("New() error = nil, want non-nil")
 	}

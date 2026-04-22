@@ -123,7 +123,7 @@ Status frontmatter'ning birinchi qatorida aniq ko'rsatiladi.
 |---------------------------------|------------------------------------------------------------|-------------|
 | M1 — Foundation                 | [milestones/m1-foundation.md](milestones/m1-foundation.md) | Approved    |
 | M2 — Reverse proxy core         | [milestones/m2-reverse-proxy-core.md](milestones/m2-reverse-proxy-core.md) | Approved    |
-| M3 — Balancer algorithms        | —                                                          | Not started |
+| M3 — Balancer algorithms        | [milestones/m3-balancer-algorithms.md](milestones/m3-balancer-algorithms.md) | Approved    |
 | M4 — Health + TLS               | —                                                          | Not started |
 | M5 — Observability + hot reload | —                                                          | Not started |
 

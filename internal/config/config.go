@@ -8,6 +8,7 @@ type Config struct {
 	Telemetry TelemetryConfig `koanf:"telemetry"`
 	Balancer  string          `koanf:"balancer"`
 	Backends  []BackendConfig `koanf:"backends"`
+	Health    HealthConfig    `koanf:"health"`
 }
 
 // ServerConfig contains HTTP server settings.
@@ -19,6 +20,15 @@ type ServerConfig struct {
 	IdleTimeout       time.Duration `koanf:"idle_timeout"`
 	MaxHeaderBytes    int           `koanf:"max_header_bytes"`
 	ShutdownTimeout   time.Duration `koanf:"shutdown_timeout"`
+	TLS               TLSConfig     `koanf:"tls"`
+}
+
+// TLSConfig contains HTTPS listener settings.
+type TLSConfig struct {
+	Enabled    bool   `koanf:"enabled"`
+	CertFile   string `koanf:"cert_file"`
+	KeyFile    string `koanf:"key_file"`
+	MinVersion string `koanf:"min_version"`
 }
 
 // TelemetryConfig contains telemetry settings.
@@ -38,7 +48,33 @@ type BackendConfig struct {
 	Weight int    `koanf:"weight"`
 }
 
-// Defaults returns the default M1 configuration values.
+// HealthConfig contains active and passive backend health settings.
+type HealthConfig struct {
+	Active  ActiveHealthConfig  `koanf:"active"`
+	Passive PassiveHealthConfig `koanf:"passive"`
+}
+
+// ActiveHealthConfig contains active probe settings.
+type ActiveHealthConfig struct {
+	Enabled            bool          `koanf:"enabled"`
+	Path               string        `koanf:"path"`
+	Interval           time.Duration `koanf:"interval"`
+	Timeout            time.Duration `koanf:"timeout"`
+	HealthyThreshold   int           `koanf:"healthy_threshold"`
+	UnhealthyThreshold int           `koanf:"unhealthy_threshold"`
+	ExpectedStatus     int           `koanf:"expected_status"`
+}
+
+// PassiveHealthConfig contains passive outlier detection settings.
+type PassiveHealthConfig struct {
+	Enabled          bool          `koanf:"enabled"`
+	WindowSize       int           `koanf:"window_size"`
+	MinSamples       int           `koanf:"min_samples"`
+	Threshold        float64       `koanf:"threshold"`
+	EjectionDuration time.Duration `koanf:"ejection_duration"`
+}
+
+// Defaults returns the default M4 configuration values.
 func Defaults() *Config {
 	return &Config{
 		Server: ServerConfig{
@@ -49,6 +85,12 @@ func Defaults() *Config {
 			IdleTimeout:       120 * time.Second,
 			MaxHeaderBytes:    1 << 20,
 			ShutdownTimeout:   30 * time.Second,
+			TLS: TLSConfig{
+				Enabled:    false,
+				CertFile:   "",
+				KeyFile:    "",
+				MinVersion: "1.2",
+			},
 		},
 		Telemetry: TelemetryConfig{
 			Log: LogConfig{
@@ -58,5 +100,23 @@ func Defaults() *Config {
 		},
 		Balancer: "roundrobin",
 		Backends: nil,
+		Health: HealthConfig{
+			Active: ActiveHealthConfig{
+				Enabled:            true,
+				Path:               "/healthz",
+				Interval:           5 * time.Second,
+				Timeout:            2 * time.Second,
+				HealthyThreshold:   2,
+				UnhealthyThreshold: 3,
+				ExpectedStatus:     200,
+			},
+			Passive: PassiveHealthConfig{
+				Enabled:          true,
+				WindowSize:       20,
+				MinSamples:       10,
+				Threshold:        0.5,
+				EjectionDuration: 30 * time.Second,
+			},
+		},
 	}
 }

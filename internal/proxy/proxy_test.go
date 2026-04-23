@@ -255,7 +255,7 @@ func mustPool(t *testing.T, cfgs []config.BackendConfig, logWriter io.Writer) *b
 	t.Helper()
 
 	logger := slog.New(slog.NewTextHandler(logWriter, nil))
-	pool, err := backend.NewPool(cfgs, UpstreamErrorHandler(logger))
+	pool, err := backend.NewPool(cfgs, UpstreamErrorHandler(logger), config.PassiveHealthConfig{}, nil)
 	if err != nil {
 		t.Fatalf("backend.NewPool() error = %v", err)
 	}

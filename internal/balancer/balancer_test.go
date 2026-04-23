@@ -50,7 +50,7 @@ func TestNew_RoundRobin(t *testing.T) {
 func mustPool(t *testing.T, cfgs []config.BackendConfig) *backend.Pool {
 	t.Helper()
 
-	pool, err := backend.NewPool(cfgs, func(http.ResponseWriter, *http.Request, error) {})
+	pool, err := backend.NewPool(cfgs, func(http.ResponseWriter, *http.Request, error) {}, config.PassiveHealthConfig{}, nil)
 	if err != nil {
 		t.Fatalf("backend.NewPool() error = %v", err)
 	}

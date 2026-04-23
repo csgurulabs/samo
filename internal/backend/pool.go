@@ -3,6 +3,7 @@ package backend
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sync"
@@ -22,7 +23,12 @@ type Pool struct {
 
 // NewPool builds a Pool from BackendConfig entries. It parses URLs and wires
 // ReverseProxy instances via NewBackend. errorHandler is passed through unchanged.
-func NewPool(cfgs []config.BackendConfig, errorHandler func(http.ResponseWriter, *http.Request, error)) (*Pool, error) {
+func NewPool(
+	cfgs []config.BackendConfig,
+	errorHandler func(http.ResponseWriter, *http.Request, error),
+	passiveCfg config.PassiveHealthConfig,
+	logger *slog.Logger,
+) (*Pool, error) {
 	if len(cfgs) == 0 {
 		return nil, ErrEmptyPool
 	}
@@ -34,7 +40,9 @@ func NewPool(cfgs []config.BackendConfig, errorHandler func(http.ResponseWriter,
 			return nil, fmt.Errorf("backend[%d]: parse url: %w", i, err)
 		}
 
-		backends = append(backends, NewBackend(u, c.Weight, errorHandler))
+		be := NewBackend(u, c.Weight, errorHandler)
+		be.EnablePassive(passiveCfg, logger)
+		backends = append(backends, be)
 	}
 
 	return &Pool{backends: backends}, nil

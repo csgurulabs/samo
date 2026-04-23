@@ -1,4 +1,4 @@
-# Samo — example configuration (M2)
+# Samo — example configuration (M4)
 # Default qiymatlar bu yerda ko'rsatilgan. Env overlay namunasi:
 # SAMO_SERVER__LISTEN=:9090 ./bin/samo -config configs/example.yaml
 
@@ -10,6 +10,12 @@ server:
   idle_timeout: 120s
   max_header_bytes: 1048576
   shutdown_timeout: 30s
+  # TLS termination (M4). Default disabled.
+  # tls:
+  #   enabled: true
+  #   cert_file: /etc/samo/tls/cert.pem
+  #   key_file: /etc/samo/tls/key.pem
+  #   min_version: "1.2"   # yoki "1.3"
 
 # Balancing algoritmi. Qo'llab-quvvatlanadi: roundrobin, leastconn, weighted, iphash
 # - roundrobin: atomic counter, backend'lar orasida teng
@@ -25,6 +31,23 @@ backends:
     weight: 1
   - url: "http://127.0.0.1:10002"
     weight: 1
+
+# Health check (M4). Default'lar — production uchun maqbul.
+health:
+  active:
+    enabled: true
+    path: /healthz
+    interval: 5s
+    timeout: 2s
+    healthy_threshold: 2
+    unhealthy_threshold: 3
+    expected_status: 200
+  passive:
+    enabled: true
+    window_size: 20
+    min_samples: 10
+    threshold: 0.5
+    ejection_duration: 30s
 
 telemetry:
   log:

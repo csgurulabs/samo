@@ -17,6 +17,22 @@ backends:
   - url: "http://backend-2:5678"
   - url: "http://backend-3:5678"
 
+health:
+  active:
+    enabled: true
+    path: /healthz
+    interval: 5s
+    timeout: 2s
+    healthy_threshold: 2
+    unhealthy_threshold: 3
+    expected_status: 200
+  passive:
+    enabled: true
+    window_size: 20
+    min_samples: 10
+    threshold: 0.5
+    ejection_duration: 30s
+
 telemetry:
   log:
     level: info

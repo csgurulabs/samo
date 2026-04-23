@@ -2,12 +2,22 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
 	"io"
 	"log/slog"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -164,8 +174,205 @@ func TestServer_RoutesHealthzLocally_NotToProxy(t *testing.T) {
 	}
 }
 
+func TestServer_TLS_Serves200OnHealthz(t *testing.T) {
+	t.Parallel()
+
+	certFile, keyFile := writeSelfSignedCert(t)
+	cfg := testServerConfig(freeServerAddr(t))
+	cfg.TLS = config.TLSConfig{
+		Enabled:    true,
+		CertFile:   certFile,
+		KeyFile:    keyFile,
+		MinVersion: "1.2",
+	}
+
+	srv := New(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- srv.Run(ctx)
+	}()
+
+	client := &http.Client{
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		},
+		Timeout: 2 * time.Second,
+	}
+	waitForHTTPStatus(t, "https://"+cfg.Listen+"/healthz", client, http.StatusOK)
+
+	cancel()
+	select {
+	case err := <-errCh:
+		if err != nil {
+			t.Fatalf("Run() error = %v, want nil", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run() did not return within 5s")
+	}
+}
+
+func TestServer_TLS_InvalidCertPath_ReturnsError(t *testing.T) {
+	t.Parallel()
+
+	cfg := testServerConfig(freeServerAddr(t))
+	cfg.TLS = config.TLSConfig{
+		Enabled:    true,
+		CertFile:   filepath.Join(t.TempDir(), "missing.crt"),
+		KeyFile:    filepath.Join(t.TempDir(), "missing.key"),
+		MinVersion: "1.2",
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	srv := New(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
+	if err := srv.Run(ctx); err == nil {
+		t.Fatal("Run() error = nil, want non-nil")
+	}
+}
+
+func TestServer_NonTLS_StillWorks(t *testing.T) {
+	t.Parallel()
+
+	cfg := testServerConfig(freeServerAddr(t))
+	srv := New(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- srv.Run(ctx)
+	}()
+
+	waitForHTTPStatus(t, "http://"+cfg.Listen+"/healthz", http.DefaultClient, http.StatusOK)
+
+	cancel()
+	select {
+	case err := <-errCh:
+		if err != nil {
+			t.Fatalf("Run() error = %v, want nil", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run() did not return within 5s")
+	}
+}
+
+func TestServer_ShutdownLogs(t *testing.T) {
+	t.Parallel()
+
+	var logs strings.Builder
+	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	cfg := testServerConfig("127.0.0.1:0")
+	srv := New(cfg, logger, nopHandler)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	errCh := make(chan error, 1)
+	go func() {
+		errCh <- srv.Run(ctx)
+	}()
+
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+
+	select {
+	case err := <-errCh:
+		if err != nil {
+			t.Fatalf("Run() error = %v, want nil", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run() did not return within 5s")
+	}
+
+	if !strings.Contains(logs.String(), "shutdown initiated") {
+		t.Fatalf("logs = %q, want substring %q", logs.String(), "shutdown initiated")
+	}
+}
+
 func testServerConfig(listen string) config.ServerConfig {
 	cfg := config.Defaults().Server
 	cfg.Listen = listen
 	return cfg
+}
+
+func freeServerAddr(t *testing.T) string {
+	t.Helper()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("net.Listen() error = %v", err)
+	}
+	defer ln.Close()
+
+	return ln.Addr().String()
+}
+
+func waitForHTTPStatus(t *testing.T, url string, client *http.Client, want int) {
+	t.Helper()
+
+	for attempt := 0; attempt < 50; attempt++ {
+		resp, err := client.Get(url)
+		if err == nil {
+			if resp.StatusCode == want {
+				resp.Body.Close()
+				return
+			}
+		}
+		if resp != nil {
+			resp.Body.Close()
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	t.Fatalf("GET %s did not return %d in time", url, want)
+}
+
+func writeSelfSignedCert(t *testing.T) (string, string) {
+	t.Helper()
+
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("rsa.GenerateKey() error = %v", err)
+	}
+
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject: pkix.Name{
+			CommonName: "127.0.0.1",
+		},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+		IPAddresses:           []net.IP{net.ParseIP("127.0.0.1")},
+	}
+
+	derBytes, err := x509.CreateCertificate(rand.Reader, template, template, &privateKey.PublicKey, privateKey)
+	if err != nil {
+		t.Fatalf("x509.CreateCertificate() error = %v", err)
+	}
+
+	tempDir := t.TempDir()
+	certFile := filepath.Join(tempDir, "server.crt")
+	keyFile := filepath.Join(tempDir, "server.key")
+	if err := os.WriteFile(certFile, pemEncode("CERTIFICATE", derBytes), 0o600); err != nil {
+		t.Fatalf("os.WriteFile(cert) error = %v", err)
+	}
+	keyBytes, err := x509.MarshalPKCS8PrivateKey(privateKey)
+	if err != nil {
+		t.Fatalf("x509.MarshalPKCS8PrivateKey() error = %v", err)
+	}
+	if err := os.WriteFile(keyFile, pemEncode("PRIVATE KEY", keyBytes), 0o600); err != nil {
+		t.Fatalf("os.WriteFile(key) error = %v", err)
+	}
+
+	return certFile, keyFile
+}
+
+func pemEncode(blockType string, data []byte) []byte {
+	return pem.EncodeToMemory(&pem.Block{Type: blockType, Bytes: data})
 }

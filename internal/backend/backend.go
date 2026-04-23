@@ -1,21 +1,26 @@
 package backend
 
 import (
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"sync/atomic"
 	"time"
+
+	"github.com/techgurulabs/samo/internal/config"
 )
 
 // Backend represents a single upstream target.
 type Backend struct {
-	url         *url.URL
-	weight      int
-	alive       atomic.Bool
-	activeConns atomic.Int64
-	proxy       *httputil.ReverseProxy
+	url           *url.URL
+	weight        int
+	alive         atomic.Bool
+	activeConns   atomic.Int64
+	proxy         *httputil.ReverseProxy
+	passive       *passiveTracker
+	passiveLogger *slog.Logger
 }
 
 // NewBackend builds a Backend from a parsed URL and weight.
@@ -33,15 +38,25 @@ func NewBackend(u *url.URL, weight int, errorHandler func(http.ResponseWriter, *
 		MaxIdleConnsPerHost:   256,
 		ForceAttemptHTTP2:     false,
 	}
+	b := &Backend{url: u, weight: weight}
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(u)
 			r.SetXForwarded()
 		},
-		Transport:    transport,
-		ErrorHandler: errorHandler,
+		Transport: transport,
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			b.RecordResult(false)
+			if errorHandler != nil {
+				errorHandler(w, r, err)
+			}
+		},
+		ModifyResponse: func(resp *http.Response) error {
+			b.RecordResult(resp.StatusCode < http.StatusInternalServerError)
+			return nil
+		},
 	}
-	b := &Backend{url: u, weight: weight, proxy: rp}
+	b.proxy = rp
 	b.alive.Store(true)
 
 	return b
@@ -54,10 +69,26 @@ func (b *Backend) URL() *url.URL { return b.url }
 func (b *Backend) Weight() int { return b.weight }
 
 // Alive reports whether the backend is currently considered alive.
-func (b *Backend) Alive() bool { return b.alive.Load() }
+func (b *Backend) Alive() bool {
+	b.restorePassiveIfDue()
+	return b.alive.Load()
+}
 
 // SetAlive sets the alive flag. Exported so health checkers (M4) and tests can flip it.
 func (b *Backend) SetAlive(v bool) { b.alive.Store(v) }
+
+// EnablePassive wires the passive tracker for this backend.
+func (b *Backend) EnablePassive(cfg config.PassiveHealthConfig, logger *slog.Logger) {
+	if !cfg.Enabled {
+		return
+	}
+
+	b.passive = newPassiveTracker(cfg, time.Now)
+	b.passiveLogger = logger
+}
+
+// RecordResult records a proxied request outcome for passive health checks.
+func (b *Backend) RecordResult(ok bool) { b.observe(!ok) }
 
 // IncConns increments the active connection counter and returns the new value.
 func (b *Backend) IncConns() int64 { return b.activeConns.Add(1) }
@@ -70,3 +101,45 @@ func (b *Backend) Conns() int64 { return b.activeConns.Load() }
 
 // ServeHTTP forwards the request to this backend via the internal ReverseProxy.
 func (b *Backend) ServeHTTP(w http.ResponseWriter, r *http.Request) { b.proxy.ServeHTTP(w, r) }
+
+func (b *Backend) observe(err bool) {
+	if b.passive == nil {
+		return
+	}
+
+	ejected, restored := b.passive.Record(err)
+	if restored {
+		b.SetAlive(true)
+		if b.passiveLogger != nil {
+			b.passiveLogger.Info("backend passively restored", "backend", b.url.String())
+		}
+	}
+
+	if ejected {
+		b.SetAlive(false)
+		if b.passiveLogger != nil {
+			rate, samples := b.passive.ejectionStats()
+			b.passiveLogger.Warn(
+				"backend passively ejected",
+				"backend", b.url.String(),
+				"rate", rate,
+				"samples", samples,
+			)
+		}
+	}
+}
+
+func (b *Backend) restorePassiveIfDue() {
+	if b.passive == nil {
+		return
+	}
+
+	if !b.passive.restoreIfDue() {
+		return
+	}
+
+	b.SetAlive(true)
+	if b.passiveLogger != nil {
+		b.passiveLogger.Info("backend passively restored", "backend", b.url.String())
+	}
+}

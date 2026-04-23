@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"log/slog"
 	"net"
@@ -16,6 +17,9 @@ type Server struct {
 	srv             *http.Server
 	logger          *slog.Logger
 	shutdownTimeout time.Duration
+	tlsEnabled      bool
+	certFile        string
+	keyFile         string
 }
 
 // New creates a new HTTP server. proxyHandler handles all paths except /healthz.
@@ -24,22 +28,32 @@ func New(cfg config.ServerConfig, logger *slog.Logger, proxyHandler http.Handler
 	mux.Handle("/healthz", HealthHandler())
 	mux.Handle("/", proxyHandler)
 
-	return &Server{
-		srv: &http.Server{
-			Addr:              cfg.Listen,
-			Handler:           mux,
-			ReadHeaderTimeout: cfg.ReadHeaderTimeout,
-			ReadTimeout:       cfg.ReadTimeout,
-			WriteTimeout:      cfg.WriteTimeout,
-			IdleTimeout:       cfg.IdleTimeout,
-			MaxHeaderBytes:    cfg.MaxHeaderBytes,
-			BaseContext: func(net.Listener) context.Context {
-				return context.Background()
-			},
-			ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError),
+	srv := &http.Server{
+		Addr:              cfg.Listen,
+		Handler:           mux,
+		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+		ReadTimeout:       cfg.ReadTimeout,
+		WriteTimeout:      cfg.WriteTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
+		MaxHeaderBytes:    cfg.MaxHeaderBytes,
+		BaseContext: func(net.Listener) context.Context {
+			return context.Background()
 		},
+		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError),
+	}
+	if cfg.TLS.Enabled {
+		srv.TLSConfig = &tls.Config{
+			MinVersion: parseMinVersion(cfg.TLS.MinVersion),
+		}
+	}
+
+	return &Server{
+		srv:             srv,
 		logger:          logger,
 		shutdownTimeout: cfg.ShutdownTimeout,
+		tlsEnabled:      cfg.TLS.Enabled,
+		certFile:        cfg.TLS.CertFile,
+		keyFile:         cfg.TLS.KeyFile,
 	}
 }
 
@@ -48,7 +62,12 @@ func (s *Server) Run(ctx context.Context) error {
 	errCh := make(chan error, 1)
 
 	go func() {
-		err := s.srv.ListenAndServe()
+		var err error
+		if s.tlsEnabled {
+			err = s.srv.ListenAndServeTLS(s.certFile, s.keyFile)
+		} else {
+			err = s.srv.ListenAndServe()
+		}
 		if err != nil && err != http.ErrServerClosed {
 			errCh <- fmt.Errorf("listen and serve: %w", err)
 			return
@@ -63,6 +82,7 @@ func (s *Server) Run(ctx context.Context) error {
 	case <-ctx.Done():
 	}
 
+	s.logger.Info("shutdown initiated", "timeout", s.shutdownTimeout)
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), s.shutdownTimeout)
 	defer cancel()
 
@@ -70,5 +90,19 @@ func (s *Server) Run(ctx context.Context) error {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 
-	return <-errCh
+	if err := <-errCh; err != nil {
+		return err
+	}
+
+	s.logger.Info("server stopped")
+	return nil
+}
+
+func parseMinVersion(version string) uint16 {
+	switch version {
+	case "1.3":
+		return tls.VersionTLS13
+	default:
+		return tls.VersionTLS12
+	}
 }

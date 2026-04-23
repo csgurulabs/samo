@@ -1,13 +1,13 @@
 # Samo — L7 Load Balancer
 
-> Go'da yozilgan L7 HTTP load balancer. Status: **M3 — Balancer algorithms**.
+> Go'da yozilgan L7 HTTP load balancer. Status: **M4 — Health, TLS termination, graceful shutdown**.
 
 ## Hozirgi holat
 
 - [x] M1 — Foundation: binary ishga tushadi, `/healthz` endpoint
 - [x] M2 — Reverse proxy core: round robin balancer, backend pool
 - [x] M3 — Balancer algorithms: leastconn, weighted, iphash + benchmark skeleton
-- [ ] M4 — Health + TLS
+- [x] M4 — Health (active+passive), TLS termination, graceful shutdown
 - [ ] M5 — Observability + hot reload
 
 Batafsil: [`docs/MVP-ROADMAP.md`](docs/MVP-ROADMAP.md).
@@ -41,6 +41,28 @@ Qo'llab-quvvatlanadigan algoritmlar:
 
 Konfiguratsiya namunasi: [`configs/example.yaml`](configs/example.yaml).
 `/healthz` lokal samo tomonidan javob beriladi. Barcha backend'lar ishlamasa — 503 + `Retry-After: 5`.
+
+## Health checks
+
+Samo ikki turdagi health check'ni qo'llab-quvvatlaydi:
+
+- **Active** — har backend'ga interval'da HTTP GET. Konsekutiv `unhealthy_threshold` fail
+  backend'ni `alive=false` qiladi. `healthy_threshold` pass bo'lsa backend qayta tiklanadi.
+- **Passive** — oxirgi `window_size` so'rov natijalari ring buffer'da saqlanadi. `min_samples`
+  to'lgach va error rate `threshold`'dan oshsa, backend `ejection_duration` davomida quarantine
+  qilinadi.
+
+Konfiguratsiya: [`configs/example.yaml`](configs/example.yaml) ichidagi `health:` bloki.
+
+## TLS
+
+`server.tls.enabled: true` bo'lsa Samo `cert_file` va `key_file` bilan HTTPS eshitadi.
+Min versiya `1.2` yoki `1.3`. Cert hot reload M5'ga qoldirilgan.
+
+## Graceful shutdown
+
+`SIGTERM` yoki `SIGINT` kelganda Samo yangi connection qabul qilmaydi, aktiv so'rovlarni
+`server.shutdown_timeout` ichida tugatadi, health checker goroutine'larini yopadi va clean exit qiladi.
 
 ## Demo
 

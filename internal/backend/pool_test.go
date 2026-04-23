@@ -11,7 +11,7 @@ import (
 func TestNewPool_Empty(t *testing.T) {
 	t.Parallel()
 
-	_, err := NewPool(nil, func(http.ResponseWriter, *http.Request, error) {})
+	_, err := NewPool(nil, func(http.ResponseWriter, *http.Request, error) {}, config.PassiveHealthConfig{}, nil)
 	if !errors.Is(err, ErrEmptyPool) {
 		t.Fatalf("NewPool() error = %v, want %v", err, ErrEmptyPool)
 	}
@@ -22,7 +22,7 @@ func TestNewPool_InvalidURL(t *testing.T) {
 
 	_, err := NewPool([]config.BackendConfig{
 		{URL: "://bad", Weight: 1},
-	}, func(http.ResponseWriter, *http.Request, error) {})
+	}, func(http.ResponseWriter, *http.Request, error) {}, config.PassiveHealthConfig{}, nil)
 	if err == nil {
 		t.Fatal("NewPool() error = nil, want non-nil")
 	}
@@ -34,7 +34,7 @@ func TestNewPool_TwoBackends_Snapshot(t *testing.T) {
 	pool, err := NewPool([]config.BackendConfig{
 		{URL: "http://127.0.0.1:10001", Weight: 1},
 		{URL: "http://127.0.0.1:10002", Weight: 2},
-	}, func(http.ResponseWriter, *http.Request, error) {})
+	}, func(http.ResponseWriter, *http.Request, error) {}, config.PassiveHealthConfig{}, nil)
 	if err != nil {
 		t.Fatalf("NewPool() error = %v", err)
 	}
@@ -59,7 +59,7 @@ func TestPool_Snapshot_Isolated(t *testing.T) {
 	pool, err := NewPool([]config.BackendConfig{
 		{URL: "http://127.0.0.1:10001", Weight: 1},
 		{URL: "http://127.0.0.1:10002", Weight: 1},
-	}, func(http.ResponseWriter, *http.Request, error) {})
+	}, func(http.ResponseWriter, *http.Request, error) {}, config.PassiveHealthConfig{}, nil)
 	if err != nil {
 		t.Fatalf("NewPool() error = %v", err)
 	}
@@ -79,7 +79,7 @@ func TestPool_Len(t *testing.T) {
 		{URL: "http://127.0.0.1:10001", Weight: 1},
 		{URL: "http://127.0.0.1:10002", Weight: 1},
 		{URL: "http://127.0.0.1:10003", Weight: 1},
-	}, func(http.ResponseWriter, *http.Request, error) {})
+	}, func(http.ResponseWriter, *http.Request, error) {}, config.PassiveHealthConfig{}, nil)
 	if err != nil {
 		t.Fatalf("NewPool() error = %v", err)
 	}

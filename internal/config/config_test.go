@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -56,6 +57,68 @@ func TestDefaults_BalancerRoundRobin(t *testing.T) {
 
 	if cfg.Balancer != "roundrobin" {
 		t.Fatalf("Balancer = %q, want %q", cfg.Balancer, "roundrobin")
+	}
+}
+
+func TestDefaults_MatchesSpec(t *testing.T) {
+	t.Parallel()
+
+	cfg := Defaults()
+
+	if !cfg.Health.Active.Enabled {
+		t.Fatal("Health.Active.Enabled = false, want true")
+	}
+
+	if cfg.Health.Active.Path != "/healthz" {
+		t.Fatalf("Health.Active.Path = %q, want %q", cfg.Health.Active.Path, "/healthz")
+	}
+
+	if cfg.Health.Active.Interval != 5*time.Second {
+		t.Fatalf("Health.Active.Interval = %s, want %s", cfg.Health.Active.Interval, 5*time.Second)
+	}
+
+	if cfg.Health.Active.Timeout != 2*time.Second {
+		t.Fatalf("Health.Active.Timeout = %s, want %s", cfg.Health.Active.Timeout, 2*time.Second)
+	}
+
+	if cfg.Health.Active.HealthyThreshold != 2 {
+		t.Fatalf("Health.Active.HealthyThreshold = %d, want %d", cfg.Health.Active.HealthyThreshold, 2)
+	}
+
+	if cfg.Health.Active.UnhealthyThreshold != 3 {
+		t.Fatalf("Health.Active.UnhealthyThreshold = %d, want %d", cfg.Health.Active.UnhealthyThreshold, 3)
+	}
+
+	if cfg.Health.Active.ExpectedStatus != httpStatusOK {
+		t.Fatalf("Health.Active.ExpectedStatus = %d, want %d", cfg.Health.Active.ExpectedStatus, httpStatusOK)
+	}
+
+	if !cfg.Health.Passive.Enabled {
+		t.Fatal("Health.Passive.Enabled = false, want true")
+	}
+
+	if cfg.Health.Passive.WindowSize != 20 {
+		t.Fatalf("Health.Passive.WindowSize = %d, want %d", cfg.Health.Passive.WindowSize, 20)
+	}
+
+	if cfg.Health.Passive.MinSamples != 10 {
+		t.Fatalf("Health.Passive.MinSamples = %d, want %d", cfg.Health.Passive.MinSamples, 10)
+	}
+
+	if cfg.Health.Passive.Threshold != 0.5 {
+		t.Fatalf("Health.Passive.Threshold = %f, want %f", cfg.Health.Passive.Threshold, 0.5)
+	}
+
+	if cfg.Health.Passive.EjectionDuration != 30*time.Second {
+		t.Fatalf("Health.Passive.EjectionDuration = %s, want %s", cfg.Health.Passive.EjectionDuration, 30*time.Second)
+	}
+
+	if cfg.Server.TLS.Enabled {
+		t.Fatal("Server.TLS.Enabled = true, want false")
+	}
+
+	if cfg.Server.TLS.MinVersion != "1.2" {
+		t.Fatalf("Server.TLS.MinVersion = %q, want %q", cfg.Server.TLS.MinVersion, "1.2")
 	}
 }
 
@@ -244,4 +307,162 @@ func TestValidate_AllBalancerNamesAllowed(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestValidate_TLS_MissingCertFile(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+	cfg.Server.TLS.Enabled = true
+	cfg.Server.TLS.KeyFile = filepath.Join(t.TempDir(), "server.key")
+	if err := os.WriteFile(cfg.Server.TLS.KeyFile, []byte("key"), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "server.tls.cert_file required") {
+		t.Fatalf("Validate() error = %v, want missing cert_file error", err)
+	}
+}
+
+func TestValidate_TLS_BadMinVersion(t *testing.T) {
+	t.Parallel()
+
+	cfg := validTLSConfig(t)
+	cfg.Server.TLS.MinVersion = "1.1"
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "server.tls.min_version invalid") {
+		t.Fatalf("Validate() error = %v, want bad min_version error", err)
+	}
+}
+
+func TestValidate_TLS_NonExistentFile(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+	cfg.Server.TLS.Enabled = true
+	cfg.Server.TLS.CertFile = filepath.Join(t.TempDir(), "missing.crt")
+	cfg.Server.TLS.KeyFile = filepath.Join(t.TempDir(), "missing.key")
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "server.tls.cert_file:") {
+		t.Fatalf("Validate() error = %v, want missing cert file error", err)
+	}
+}
+
+func TestValidate_TLS_ValidTriple(t *testing.T) {
+	t.Parallel()
+
+	cfg := validTLSConfig(t)
+
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+}
+
+func TestValidate_HealthActive_PathWithoutSlash(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+	cfg.Health.Active.Path = "healthz"
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "health.active.path invalid") {
+		t.Fatalf("Validate() error = %v, want path error", err)
+	}
+}
+
+func TestValidate_HealthActive_TimeoutGreaterThanOrEqualToInterval(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+	cfg.Health.Active.Interval = 2 * time.Second
+	cfg.Health.Active.Timeout = 2 * time.Second
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "health.active.timeout invalid: must be < health.active.interval") {
+		t.Fatalf("Validate() error = %v, want timeout/interval error", err)
+	}
+}
+
+func TestValidate_HealthActive_ThresholdOutOfRange(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+	cfg.Health.Active.HealthyThreshold = 0
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "health.active.healthy_threshold invalid") {
+		t.Fatalf("Validate() error = %v, want healthy threshold error", err)
+	}
+}
+
+func TestValidate_HealthActive_ValidCase(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+}
+
+func TestValidate_HealthPassive_WindowMinInvariant(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+	cfg.Health.Passive.WindowSize = 10
+	cfg.Health.Passive.MinSamples = 11
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "health.passive.min_samples invalid: must be <= health.passive.window_size") {
+		t.Fatalf("Validate() error = %v, want min/window error", err)
+	}
+}
+
+func TestValidate_HealthPassive_ThresholdOutOfRange(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+	cfg.Health.Passive.Threshold = 0
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "health.passive.threshold invalid") {
+		t.Fatalf("Validate() error = %v, want threshold error", err)
+	}
+}
+
+func TestValidate_HealthPassive_ValidCase(t *testing.T) {
+	t.Parallel()
+
+	cfg := validConfig()
+
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+}
+
+const httpStatusOK = 200
+
+func validConfig() *Config {
+	cfg := Defaults()
+	cfg.Backends = []BackendConfig{{URL: "http://127.0.0.1:10001", Weight: 1}}
+	return cfg
+}
+
+func validTLSConfig(t *testing.T) *Config {
+	t.Helper()
+
+	cfg := validConfig()
+	cfg.Server.TLS.Enabled = true
+	cfg.Server.TLS.CertFile = filepath.Join(t.TempDir(), "server.crt")
+	cfg.Server.TLS.KeyFile = filepath.Join(t.TempDir(), "server.key")
+	if err := os.WriteFile(cfg.Server.TLS.CertFile, []byte("cert"), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+	if err := os.WriteFile(cfg.Server.TLS.KeyFile, []byte("key"), 0o600); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+	return cfg
 }

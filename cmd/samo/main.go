@@ -12,6 +12,7 @@ import (
 	"github.com/techgurulabs/samo/internal/backend"
 	"github.com/techgurulabs/samo/internal/balancer"
 	"github.com/techgurulabs/samo/internal/config"
+	"github.com/techgurulabs/samo/internal/health"
 	"github.com/techgurulabs/samo/internal/proxy"
 	"github.com/techgurulabs/samo/internal/server"
 	logpkg "github.com/techgurulabs/samo/internal/telemetry/log"
@@ -47,10 +48,10 @@ func main() {
 	}
 
 	slog.SetDefault(logger)
-	logger.Info("samo starting", "version", Version, "listen", cfg.Server.Listen)
+	logger.Info("samo starting", "version", Version, "listen", cfg.Server.Listen, "tls", cfg.Server.TLS.Enabled)
 
 	upstreamErrH := proxy.UpstreamErrorHandler(logger)
-	pool, err := backend.NewPool(cfg.Backends, upstreamErrH)
+	pool, err := backend.NewPool(cfg.Backends, upstreamErrH, cfg.Health.Passive, logger)
 	if err != nil {
 		logger.Error("pool init failed", "err", err)
 		os.Exit(1)
@@ -69,9 +70,14 @@ func main() {
 	proxyHandler := proxy.Handler(bal, logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+
+	checker := health.NewActiveChecker(cfg.Health.Active, pool, logger)
+	checker.Start(ctx)
+
 	srv := server.New(cfg.Server, logger, proxyHandler)
 	err = srv.Run(ctx)
 	stop()
+	checker.Wait()
 	if err != nil {
 		logger.Error("server exited", "err", err)
 		os.Exit(1)

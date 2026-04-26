@@ -146,10 +146,10 @@ func countSelections(t *testing.T, rr *RoundRobin, total int) map[string]int {
 	return counts
 }
 
-func assertCountInRange(t *testing.T, got, min, max int, label string) {
+func assertCountInRange(t *testing.T, got, minValue, maxValue int, label string) {
 	t.Helper()
 
-	if got < min || got > max {
-		t.Fatalf("%s count = %d, want in [%d, %d]", label, got, min, max)
+	if got < minValue || got > maxValue {
+		t.Fatalf("%s count = %d, want in [%d, %d]", label, got, minValue, maxValue)
 	}
 }

@@ -26,6 +26,7 @@ import (
 
 type samoProcess struct {
 	listenAddr string
+	configPath string
 	cmd        *exec.Cmd
 	cancel     context.CancelFunc
 	stderr     strings.Builder
@@ -55,6 +56,7 @@ func startSamoProcess(t *testing.T, configYAML string) *samoProcess {
 
 	p := &samoProcess{
 		listenAddr: mustListenFromConfig(t, configYAML),
+		configPath: cfgPath,
 		cmd:        cmd,
 		cancel:     cancel,
 	}
@@ -127,6 +129,11 @@ func (p *samoProcess) stop() {
 
 func writeIntegrationCert(t *testing.T) (string, string) {
 	t.Helper()
+	return writeIntegrationCertWithSerial(t, 1)
+}
+
+func writeIntegrationCertWithSerial(t *testing.T, serial int64) (string, string) {
+	t.Helper()
 
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -134,7 +141,7 @@ func writeIntegrationCert(t *testing.T) (string, string) {
 	}
 
 	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1),
+		SerialNumber: big.NewInt(serial),
 		Subject: pkix.Name{
 			CommonName: "127.0.0.1",
 		},

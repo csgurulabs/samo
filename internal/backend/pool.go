@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/techgurulabs/samo/internal/config"
+	"github.com/techgurulabs/samo/internal/telemetry/metrics"
 )
 
 // ErrEmptyPool is returned by NewPool if no backends are provided.
@@ -28,6 +29,7 @@ func NewPool(
 	errorHandler func(http.ResponseWriter, *http.Request, error),
 	passiveCfg config.PassiveHealthConfig,
 	logger *slog.Logger,
+	recorder *metrics.Recorder,
 ) (*Pool, error) {
 	if len(cfgs) == 0 {
 		return nil, ErrEmptyPool
@@ -41,7 +43,7 @@ func NewPool(
 		}
 
 		be := NewBackend(u, c.Weight, errorHandler)
-		be.EnablePassive(passiveCfg, logger)
+		be.EnablePassive(passiveCfg, logger, recorder)
 		backends = append(backends, be)
 	}
 

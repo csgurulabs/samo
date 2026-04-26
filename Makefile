@@ -5,7 +5,7 @@ LDFLAGS     := -s -w -X main.Version=$(VERSION)
 PKG         := ./...
 COVERAGE    := coverage.out
 
-.PHONY: all build test test-integration race lint fmt vet tidy run clean ci help demo-up demo-down demo-logs load-test
+.PHONY: all build test test-integration race lint fmt vet tidy run clean ci help demo-up demo-down demo-logs load-test metrics
 
 all: lint test build
 
@@ -48,6 +48,7 @@ demo-up: ## Demo stack'ni ishga tushirish (samo + 3 backend)
 	docker compose -f $(COMPOSE_FILE) up --build -d
 	@echo "samo:    http://127.0.0.1:8080/"
 	@echo "healthz: http://127.0.0.1:8080/healthz"
+	@echo "metrics: http://127.0.0.1:8080/metrics"
 
 demo-down: ## Demo stack'ni to'xtatish va tozalash
 	docker compose -f $(COMPOSE_FILE) down --volumes --remove-orphans
@@ -71,6 +72,9 @@ load-test: ## Vegeta-based baseline benchmark (500 qps × 30s default)
 	  | tee $(LOAD_OUT).bin \
 	  | vegeta report -type=text \
 	  | tee $(LOAD_OUT)
+
+metrics: ## Ishlayotgan samo'dan /metrics ni chiqarish
+	curl -s http://127.0.0.1:8080/metrics
 
 help: ## Mavjud target'lar
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)

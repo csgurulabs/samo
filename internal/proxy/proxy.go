@@ -4,14 +4,24 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/techgurulabs/samo/internal/balancer"
+	"github.com/techgurulabs/samo/internal/telemetry/metrics"
 )
 
 // Handler builds an http.Handler that balances requests across the pool.
 // logger is used for warn/error log lines; must be non-nil.
-func Handler(b balancer.Balancer, logger *slog.Logger) http.Handler {
+func Handler(getBalancer func() balancer.Balancer, logger *slog.Logger, recorder *metrics.Recorder) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b := getBalancer()
+		if b == nil {
+			logger.Error("balancer unavailable", "method", r.Method, "path", r.URL.Path)
+			http.Error(w, "internal balancer error", http.StatusInternalServerError)
+			return
+		}
+
+		start := time.Now()
 		be, err := b.Next(r)
 		if err != nil {
 			if errors.Is(err, balancer.ErrNoAliveBackends) {
@@ -38,7 +48,9 @@ func Handler(b balancer.Balancer, logger *slog.Logger) http.Handler {
 
 		be.IncConns()
 		defer be.DecConns()
-		be.ServeHTTP(w, r)
+		sr := &statusRecorder{ResponseWriter: w}
+		be.ServeHTTP(sr, r)
+		recorder.ObserveRequest(be.URL().String(), r.Method, sr.Status(), time.Since(start))
 	})
 }
 

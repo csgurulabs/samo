@@ -273,10 +273,10 @@ func mustListenFromConfig(t *testing.T, configYAML string) string {
 	return ""
 }
 
-func assertBetween(t *testing.T, got, min, max int64, label string) {
+func assertBetween(t *testing.T, got, minValue, maxValue int64, label string) {
 	t.Helper()
 
-	if got < min || got > max {
-		t.Fatalf("%s count = %d, want in [%d, %d]", label, got, min, max)
+	if got < minValue || got > maxValue {
+		t.Fatalf("%s count = %d, want in [%d, %d]", label, got, minValue, maxValue)
 	}
 }

@@ -1,6 +1,6 @@
 # Samo — L7 Load Balancer
 
-> Go'da yozilgan L7 HTTP load balancer. Status: **M4 — Health, TLS termination, graceful shutdown**.
+> Go'da yozilgan L7 HTTP load balancer. Status: **M5 — Observability + hot reload**.
 
 ## Hozirgi holat
 
@@ -8,7 +8,7 @@
 - [x] M2 — Reverse proxy core: round robin balancer, backend pool
 - [x] M3 — Balancer algorithms: leastconn, weighted, iphash + benchmark skeleton
 - [x] M4 — Health (active+passive), TLS termination, graceful shutdown
-- [ ] M5 — Observability + hot reload
+- [x] M5 — Prometheus metrics, config hot reload, TLS cert reload, baseline benchmark
 
 Batafsil: [`docs/MVP-ROADMAP.md`](docs/MVP-ROADMAP.md).
 
@@ -57,7 +57,32 @@ Konfiguratsiya: [`configs/example.yaml`](configs/example.yaml) ichidagi `health:
 ## TLS
 
 `server.tls.enabled: true` bo'lsa Samo `cert_file` va `key_file` bilan HTTPS eshitadi.
-Min versiya `1.2` yoki `1.3`. Cert hot reload M5'ga qoldirilgan.
+Min versiya `1.2` yoki `1.3`. `SIGHUP` paytida cert/key fayllari qayta o'qiladi va yangi
+TLS handshake'lar yangi sertifikatni oladi.
+
+## Metrics
+
+`telemetry.metrics.enabled: true` (default) bilan Samo `/metrics` endpoint'ida Prometheus
+formatda metrika chiqaradi:
+
+- `samo_requests_total{backend,method,status}`
+- `samo_request_duration_seconds{backend,method}`
+- `samo_backend_up{backend}` va `samo_active_connections{backend}`
+- `samo_healthcheck_total{backend,result}` va `samo_healthcheck_duration_seconds{backend}`
+- `samo_config_reload_total{status}`, `samo_passive_ejections_total{backend}`
+- `samo_build_info{version}`
+
+Path konfiguratsiya: `telemetry.metrics.path` (default `/metrics`).
+
+## Config hot reload
+
+`kill -HUP <pid>` Samo config faylini qayta o'qiydi. Reloadable: `backends`, `balancer`,
+`health.*`, `telemetry.log.level`, `server.tls.cert_file`/`key_file`. Boshqa o'zgarishlar
+(`server.listen`, timeout'lar, `server.tls.enabled`, metrics path) restart talab qiladi va warning
+bilan ignor qilinadi.
+
+Config validate fail bo'lsa eski config saqlanadi va `samo_config_reload_total{status="fail"}`
+oshadi. Tafsilot: [`docs/adr/0005-config-hot-reload.md`](docs/adr/0005-config-hot-reload.md).
 
 ## Graceful shutdown
 
@@ -89,6 +114,11 @@ Minimal baseline (vegeta):
     make load-test
 
 Batafsil: [`test/load/README.md`](test/load/README.md).
+
+## Benchmark
+
+Baseline natijalari: [`docs/benchmarks/m5.md`](docs/benchmarks/m5.md).
+Lokal qayta ishga tushirish: `make demo-up && make load-test`.
 
 ## Loyiha hujjatlari
 

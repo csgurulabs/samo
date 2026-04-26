@@ -1,4 +1,4 @@
-# Samo — example configuration (M4)
+# Samo — example configuration (M5)
 # Default qiymatlar bu yerda ko'rsatilgan. Env overlay namunasi:
 # SAMO_SERVER__LISTEN=:9090 ./bin/samo -config configs/example.yaml
 
@@ -53,3 +53,7 @@ telemetry:
   log:
     level: info
     format: json
+  # Prometheus metrics endpoint (M5). Default enabled at /metrics.
+  metrics:
+    enabled: true
+    path: /metrics

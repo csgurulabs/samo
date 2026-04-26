@@ -14,7 +14,7 @@ func TestNew_JSON_Info(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	logger, err := New(config.LogConfig{Level: "info", Format: "json"}, &buf)
+	logger, _, err := New(config.LogConfig{Level: "info", Format: "json"}, &buf)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -36,7 +36,7 @@ func TestNew_Text_Debug(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	logger, err := New(config.LogConfig{Level: "debug", Format: "text"}, &buf)
+	logger, _, err := New(config.LogConfig{Level: "debug", Format: "text"}, &buf)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -56,7 +56,7 @@ func TestNew_Text_Debug(t *testing.T) {
 func TestNew_InvalidLevel(t *testing.T) {
 	t.Parallel()
 
-	_, err := New(config.LogConfig{Level: "trace", Format: "json"}, &bytes.Buffer{})
+	_, _, err := New(config.LogConfig{Level: "trace", Format: "json"}, &bytes.Buffer{})
 	if err == nil {
 		t.Fatal("New() error = nil, want non-nil")
 	}
@@ -65,8 +65,47 @@ func TestNew_InvalidLevel(t *testing.T) {
 func TestNew_InvalidFormat(t *testing.T) {
 	t.Parallel()
 
-	_, err := New(config.LogConfig{Level: "info", Format: "xml"}, &bytes.Buffer{})
+	_, _, err := New(config.LogConfig{Level: "info", Format: "xml"}, &bytes.Buffer{})
 	if err == nil {
 		t.Fatal("New() error = nil, want non-nil")
+	}
+}
+
+func TestLevelVar_Set_AffectsHandler(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	logger, levelVar, err := New(config.LogConfig{Level: "info", Format: "text"}, &buf)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	logger.Debug("before")
+	if strings.Contains(buf.String(), "before") {
+		t.Fatalf("debug log emitted before level change: %q", buf.String())
+	}
+
+	levelVar.Set(-4)
+	logger.Debug("after")
+	if !strings.Contains(buf.String(), "after") {
+		t.Fatalf("output = %q, want debug message after level change", buf.String())
+	}
+}
+
+func TestParseLevel_AllValues(t *testing.T) {
+	t.Parallel()
+
+	for _, level := range []string{"debug", "info", "warn", "error"} {
+		if _, err := ParseLevel(level); err != nil {
+			t.Fatalf("ParseLevel(%q) error = %v", level, err)
+		}
+	}
+}
+
+func TestParseLevel_InvalidReturnsErr(t *testing.T) {
+	t.Parallel()
+
+	if _, err := ParseLevel("trace"); err == nil {
+		t.Fatal("ParseLevel() error = nil, want non-nil")
 	}
 }

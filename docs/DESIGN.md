@@ -147,12 +147,14 @@ type Checker interface {
 }
 ```
 
-### 4.7 Config manager (`internal/config/`)
+### 4.7 Config reload (`internal/config/`, `internal/runtime/`, `internal/reload/`)
 
-- YAML loader (`koanf` tavsiya — modular, stdlib-friendly)
-- Validation: required field'lar, URL format, timeout'lar
-- Hot reload: SIGHUP → qayta o'qish → validation → atomic swap
-- **Diff-aware reload:** agar faqat backend list o'zgarsa, server restart qilinmaydi; agar listener port o'zgarsa — reload rad etiladi (restart talab qilinadi, log'da warn)
+- YAML loader (`koanf`) startup va SIGHUP paytida bir xil validation yo'lidan o'tadi.
+- Hot reload: SIGHUP → config qayta o'qiladi → validation → yangi pool/balancer/checker quriladi → `runtime.Runtime` atomic revision swap qiladi.
+- Proxy har so'rov boshida current revision balancer'ini oladi; in-flight so'rovlar eski revision'da yakunlanadi.
+- Reloadable: `backends`, `balancer`, `health.*`, `telemetry.log.level`, `server.tls.cert_file`/`key_file`.
+- Non-reloadable: `server.listen`, timeout'lar, `server.tls.enabled`, `server.tls.min_version`, `telemetry.log.format`, `telemetry.metrics.*`; warning bilan ignor qilinadi.
+- TLS cert reload `tls.Config.GetCertificate` callback va atomic cert pointer orqali ishlaydi.
 
 ```yaml
 # configs/example.yaml
@@ -193,16 +195,20 @@ telemetry:
 
 ### 4.8 Telemetry (`internal/telemetry/`)
 
-- **Logging:** `log/slog` JSON handler; request ID (ULID) har so'rov uchun, context'ga qo'yiladi
-- **Metrics:** `prometheus/client_golang`; `/metrics` endpoint alohida port (yoki main listener'da — config)
+- **Logging:** `log/slog`; `slog.LevelVar` orqali log level runtime'da hot reload qilinadi.
+- **Metrics:** `prometheus/client_golang`; `/metrics` asosiy listener'da `/healthz` yonida.
 - **Tracing:** post-MVP (`go.opentelemetry.io/otel`)
 
-Asosiy metrikalar:
-- `samo_requests_total{backend, method, status}` — counter
-- `samo_request_duration_seconds{backend, method}` — histogram
+M5 pinned metrikalar:
+- `samo_requests_total{backend,method,status}` — counter
+- `samo_request_duration_seconds{backend,method}` — histogram
 - `samo_backend_up{backend}` — gauge (0/1)
 - `samo_active_connections{backend}` — gauge
+- `samo_healthcheck_total{backend,result}` — counter
+- `samo_healthcheck_duration_seconds{backend}` — histogram
 - `samo_config_reload_total{status}` — counter (success/fail)
+- `samo_passive_ejections_total{backend}` — counter
+- `samo_build_info{version}` — gauge
 
 ---
 

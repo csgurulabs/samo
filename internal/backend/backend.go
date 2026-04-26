@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/techgurulabs/samo/internal/config"
+	"github.com/techgurulabs/samo/internal/telemetry/metrics"
 )
 
 // Backend represents a single upstream target.
@@ -21,6 +22,7 @@ type Backend struct {
 	proxy         *httputil.ReverseProxy
 	passive       *passiveTracker
 	passiveLogger *slog.Logger
+	recorder      *metrics.Recorder
 }
 
 // NewBackend builds a Backend from a parsed URL and weight.
@@ -78,13 +80,14 @@ func (b *Backend) Alive() bool {
 func (b *Backend) SetAlive(v bool) { b.alive.Store(v) }
 
 // EnablePassive wires the passive tracker for this backend.
-func (b *Backend) EnablePassive(cfg config.PassiveHealthConfig, logger *slog.Logger) {
+func (b *Backend) EnablePassive(cfg config.PassiveHealthConfig, logger *slog.Logger, recorder *metrics.Recorder) {
 	if !cfg.Enabled {
 		return
 	}
 
 	b.passive = newPassiveTracker(cfg, time.Now)
 	b.passiveLogger = logger
+	b.recorder = recorder
 }
 
 // RecordResult records a proxied request outcome for passive health checks.
@@ -125,6 +128,9 @@ func (b *Backend) observe(err bool) {
 				"rate", rate,
 				"samples", samples,
 			)
+		}
+		if b.recorder != nil {
+			b.recorder.ObservePassiveEjection(b.url.String())
 		}
 	}
 }

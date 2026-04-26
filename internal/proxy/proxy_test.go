@@ -21,13 +21,13 @@ import (
 func TestHandler_ForwardsToBackend(t *testing.T) {
 	t.Parallel()
 
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, "backend-0")
 	}))
 	t.Cleanup(upstream.Close)
 
-	handler := Handler(
+	handler := handlerForBalancer(
 		balancer.NewRoundRobin(mustPool(t, []config.BackendConfig{{URL: upstream.URL, Weight: 1}}, io.Discard)),
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 	)
@@ -51,7 +51,7 @@ func TestHandler_DistributesAcrossBackends(t *testing.T) {
 	servers := make([]*httptest.Server, 0, 3)
 	for i := 0; i < 3; i++ {
 		i := i
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, "backend-"+string(rune('0'+i)))
 		}))
 		servers = append(servers, server)
@@ -63,7 +63,7 @@ func TestHandler_DistributesAcrossBackends(t *testing.T) {
 		cfgs = append(cfgs, config.BackendConfig{URL: server.URL, Weight: 1})
 	}
 
-	handler := Handler(
+	handler := handlerForBalancer(
 		balancer.NewRoundRobin(mustPool(t, cfgs, io.Discard)),
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 	)
@@ -97,7 +97,7 @@ func TestHandler_NoAliveBackends(t *testing.T) {
 		be.SetAlive(false)
 	}
 
-	handler := Handler(balancer.NewRoundRobin(pool), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	handler := handlerForBalancer(balancer.NewRoundRobin(pool), slog.New(slog.NewTextHandler(io.Discard, nil)))
 	req := httptest.NewRequest(http.MethodGet, "http://example.com/", nil)
 	rr := httptest.NewRecorder()
 
@@ -119,12 +119,12 @@ func TestHandler_NoAliveBackends(t *testing.T) {
 func TestHandler_ReturnsToClient5xxFromBackend(t *testing.T) {
 	t.Parallel()
 
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "upstream 500", http.StatusInternalServerError)
 	}))
 	t.Cleanup(upstream.Close)
 
-	handler := Handler(
+	handler := handlerForBalancer(
 		balancer.NewRoundRobin(mustPool(t, []config.BackendConfig{{URL: upstream.URL, Weight: 1}}, io.Discard)),
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 	)
@@ -147,7 +147,7 @@ func TestHandler_BackendUnreachable_ReturnsBadGateway(t *testing.T) {
 
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
-	handler := Handler(
+	handler := handlerForBalancer(
 		balancer.NewRoundRobin(mustPool(t, []config.BackendConfig{{URL: "http://127.0.0.1:1", Weight: 1}}, &logs)),
 		logger,
 	)
@@ -188,14 +188,14 @@ func TestUpstreamErrorHandler_WritesBadGateway(t *testing.T) {
 func TestHandler_TracksActiveConns(t *testing.T) {
 	t.Parallel()
 
-	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		time.Sleep(50 * time.Millisecond)
 		w.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(upstream.Close)
 
 	pool := mustPool(t, []config.BackendConfig{{URL: upstream.URL, Weight: 1}}, io.Discard)
-	handler := Handler(
+	handler := handlerForBalancer(
 		balancer.NewRoundRobin(pool),
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
 	)
@@ -255,7 +255,7 @@ func mustPool(t *testing.T, cfgs []config.BackendConfig, logWriter io.Writer) *b
 	t.Helper()
 
 	logger := slog.New(slog.NewTextHandler(logWriter, nil))
-	pool, err := backend.NewPool(cfgs, UpstreamErrorHandler(logger), config.PassiveHealthConfig{}, nil)
+	pool, err := backend.NewPool(cfgs, UpstreamErrorHandler(logger), config.PassiveHealthConfig{}, nil, nil)
 	if err != nil {
 		t.Fatalf("backend.NewPool() error = %v", err)
 	}
@@ -263,10 +263,14 @@ func mustPool(t *testing.T, cfgs []config.BackendConfig, logWriter io.Writer) *b
 	return pool
 }
 
-func assertRange(t *testing.T, got, min, max int, label string) {
+func handlerForBalancer(b balancer.Balancer, logger *slog.Logger) http.Handler {
+	return Handler(func() balancer.Balancer { return b }, logger, nil)
+}
+
+func assertRange(t *testing.T, got, minValue, maxValue int, label string) {
 	t.Helper()
 
-	if got < min || got > max {
-		t.Fatalf("%s count = %d, want in [%d, %d]", label, got, min, max)
+	if got < minValue || got > maxValue {
+		t.Fatalf("%s count = %d, want in [%d, %d]", label, got, minValue, maxValue)
 	}
 }

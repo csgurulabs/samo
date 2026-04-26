@@ -124,7 +124,7 @@ Status frontmatter'ning birinchi qatorida aniq ko'rsatiladi.
 | M1 — Foundation                 | [milestones/m1-foundation.md](milestones/m1-foundation.md) | Approved    |
 | M2 — Reverse proxy core         | [milestones/m2-reverse-proxy-core.md](milestones/m2-reverse-proxy-core.md) | Approved    |
 | M3 — Balancer algorithms        | [milestones/m3-balancer-algorithms.md](milestones/m3-balancer-algorithms.md) | Approved    |
-| M4 — Health + TLS               | —                                                          | Not started |
-| M5 — Observability + hot reload | —                                                          | Not started |
+| M4 — Health + TLS + shutdown    | [milestones/m4-health-tls-shutdown.md](milestones/m4-health-tls-shutdown.md) | Approved    |
+| M5 — Observability + hot reload | [milestones/m5-observability-hot-reload.md](milestones/m5-observability-hot-reload.md) | Completed   |
 
 Ad-hoc task plan'lari: `tasks/` papkasida sana tartibida.

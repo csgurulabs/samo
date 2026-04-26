@@ -33,13 +33,20 @@ type TLSConfig struct {
 
 // TelemetryConfig contains telemetry settings.
 type TelemetryConfig struct {
-	Log LogConfig `koanf:"log"`
+	Log     LogConfig     `koanf:"log"`
+	Metrics MetricsConfig `koanf:"metrics"`
 }
 
 // LogConfig contains logger configuration.
 type LogConfig struct {
 	Level  string `koanf:"level"`
 	Format string `koanf:"format"`
+}
+
+// MetricsConfig contains Prometheus /metrics endpoint settings.
+type MetricsConfig struct {
+	Enabled bool   `koanf:"enabled"`
+	Path    string `koanf:"path"`
 }
 
 // BackendConfig contains upstream backend settings.
@@ -96,6 +103,10 @@ func Defaults() *Config {
 			Log: LogConfig{
 				Level:  "info",
 				Format: "json",
+			},
+			Metrics: MetricsConfig{
+				Enabled: true,
+				Path:    "/metrics",
 			},
 		},
 		Balancer: "roundrobin",

@@ -25,7 +25,7 @@ import (
 	"github.com/techgurulabs/samo/internal/config"
 )
 
-var nopHandler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+var nopHandler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 	http.Error(w, "nop", http.StatusNotImplemented)
 })
 
@@ -71,7 +71,7 @@ func TestServer_Run_ShutdownOnContextCancel(t *testing.T) {
 	defer cancel()
 
 	errCh := make(chan error, 1)
-	srv := New(testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
+	srv := mustNewServer(t, testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, nil, "")
 
 	go func() {
 		errCh <- srv.Run(ctx)
@@ -102,7 +102,7 @@ func TestServer_Run_PortAlreadyInUse(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	srv := New(testServerConfig(ln.Addr().String()), slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
+	srv := mustNewServer(t, testServerConfig(ln.Addr().String()), slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, nil, "")
 	if err := srv.Run(ctx); err == nil {
 		t.Fatal("Run() error = nil, want non-nil")
 	}
@@ -112,12 +112,12 @@ func TestServer_RoutesHealthzLocally_NotToProxy(t *testing.T) {
 	t.Parallel()
 
 	var proxyCalls atomic.Int64
-	proxyHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	proxyHandler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		proxyCalls.Add(1)
 		http.Error(w, "proxied", http.StatusTeapot)
 	})
 
-	srv := New(testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)), proxyHandler)
+	srv := mustNewServer(t, testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)), proxyHandler, nil, "")
 	ts := httptest.NewServer(srv.srv.Handler)
 	t.Cleanup(ts.Close)
 
@@ -186,7 +186,7 @@ func TestServer_TLS_Serves200OnHealthz(t *testing.T) {
 		MinVersion: "1.2",
 	}
 
-	srv := New(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
+	srv := mustNewServer(t, cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, nil, "")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -225,12 +225,82 @@ func TestServer_TLS_InvalidCertPath_ReturnsError(t *testing.T) {
 		MinVersion: "1.2",
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	if _, err := New(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, nil, ""); err == nil {
+		t.Fatal("New() error = nil, want non-nil")
+	}
+}
 
-	srv := New(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
-	if err := srv.Run(ctx); err == nil {
-		t.Fatal("Run() error = nil, want non-nil")
+func TestServer_MetricsEndpoint_Returns200(t *testing.T) {
+	t.Parallel()
+
+	metricsHandler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "metrics")
+	})
+	srv := mustNewServer(t, testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, metricsHandler, "/metrics")
+	ts := httptest.NewServer(srv.srv.Handler)
+	t.Cleanup(ts.Close)
+
+	resp, err := http.Get(ts.URL + "/metrics")
+	if err != nil {
+		t.Fatalf("GET /metrics error = %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /metrics status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestServer_MetricsPathCollision_ReturnsErr(t *testing.T) {
+	t.Parallel()
+
+	metricsHandler := http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {})
+	if _, err := New(testServerConfig("127.0.0.1:0"), slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, metricsHandler, "/healthz"); err == nil {
+		t.Fatal("New() error = nil, want non-nil")
+	}
+}
+
+func TestServer_TLS_ReloadCert_UpdatesPointer(t *testing.T) {
+	t.Parallel()
+
+	certFile, keyFile := writeSelfSignedCertWithSerial(t, 1)
+	cfg := testServerConfig(freeServerAddr(t))
+	cfg.TLS = config.TLSConfig{Enabled: true, CertFile: certFile, KeyFile: keyFile, MinVersion: "1.2"}
+	srv := mustNewServer(t, cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, nil, "")
+
+	newCertFile, newKeyFile := writeSelfSignedCertWithSerial(t, 2)
+	if err := srv.ReloadCert(newCertFile, newKeyFile); err != nil {
+		t.Fatalf("ReloadCert() error = %v", err)
+	}
+
+	cert := srv.certPtr.Load()
+	parsed, err := x509.ParseCertificate(cert.Certificate[0])
+	if err != nil {
+		t.Fatalf("ParseCertificate() error = %v", err)
+	}
+	if got := parsed.SerialNumber.Int64(); got != 2 {
+		t.Fatalf("serial = %d, want 2", got)
+	}
+}
+
+func TestServer_TLS_ReloadCert_BadFile_ReturnsErr_KeepsOld(t *testing.T) {
+	t.Parallel()
+
+	certFile, keyFile := writeSelfSignedCertWithSerial(t, 1)
+	cfg := testServerConfig(freeServerAddr(t))
+	cfg.TLS = config.TLSConfig{Enabled: true, CertFile: certFile, KeyFile: keyFile, MinVersion: "1.2"}
+	srv := mustNewServer(t, cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, nil, "")
+
+	if err := srv.ReloadCert(filepath.Join(t.TempDir(), "missing.crt"), filepath.Join(t.TempDir(), "missing.key")); err == nil {
+		t.Fatal("ReloadCert() error = nil, want non-nil")
+	}
+	cert := srv.certPtr.Load()
+	parsed, err := x509.ParseCertificate(cert.Certificate[0])
+	if err != nil {
+		t.Fatalf("ParseCertificate() error = %v", err)
+	}
+	if got := parsed.SerialNumber.Int64(); got != 1 {
+		t.Fatalf("serial = %d, want old serial 1", got)
 	}
 }
 
@@ -238,7 +308,7 @@ func TestServer_NonTLS_StillWorks(t *testing.T) {
 	t.Parallel()
 
 	cfg := testServerConfig(freeServerAddr(t))
-	srv := New(cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler)
+	srv := mustNewServer(t, cfg, slog.New(slog.NewJSONHandler(io.Discard, nil)), nopHandler, nil, "")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -267,7 +337,7 @@ func TestServer_ShutdownLogs(t *testing.T) {
 	var logs strings.Builder
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	cfg := testServerConfig("127.0.0.1:0")
-	srv := New(cfg, logger, nopHandler)
+	srv := mustNewServer(t, cfg, logger, nopHandler, nil, "")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	errCh := make(chan error, 1)
@@ -296,6 +366,23 @@ func testServerConfig(listen string) config.ServerConfig {
 	cfg := config.Defaults().Server
 	cfg.Listen = listen
 	return cfg
+}
+
+func mustNewServer(
+	t *testing.T,
+	cfg config.ServerConfig,
+	logger *slog.Logger,
+	proxyHandler http.Handler,
+	metricsHandler http.Handler,
+	metricsPath string,
+) *Server {
+	t.Helper()
+
+	srv, err := New(cfg, logger, proxyHandler, metricsHandler, metricsPath)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	return srv
 }
 
 func freeServerAddr(t *testing.T) string {
@@ -332,6 +419,11 @@ func waitForHTTPStatus(t *testing.T, url string, client *http.Client, want int) 
 
 func writeSelfSignedCert(t *testing.T) (string, string) {
 	t.Helper()
+	return writeSelfSignedCertWithSerial(t, 1)
+}
+
+func writeSelfSignedCertWithSerial(t *testing.T, serial int64) (string, string) {
+	t.Helper()
 
 	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -339,7 +431,7 @@ func writeSelfSignedCert(t *testing.T) (string, string) {
 	}
 
 	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1),
+		SerialNumber: big.NewInt(serial),
 		Subject: pkix.Name{
 			CommonName: "127.0.0.1",
 		},

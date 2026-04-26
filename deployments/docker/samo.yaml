@@ -21,7 +21,7 @@ health:
   active:
     enabled: true
     path: /healthz
-    interval: 5s
+    interval: 10s
     timeout: 2s
     healthy_threshold: 2
     unhealthy_threshold: 3
@@ -37,3 +37,6 @@ telemetry:
   log:
     level: info
     format: json
+  metrics:
+    enabled: true
+    path: /metrics

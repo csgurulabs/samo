@@ -12,6 +12,7 @@ import (
 
 	"github.com/techgurulabs/samo/internal/backend"
 	"github.com/techgurulabs/samo/internal/config"
+	"github.com/techgurulabs/samo/internal/telemetry/metrics"
 )
 
 type probeResult struct {
@@ -22,17 +23,19 @@ type probeResult struct {
 
 // ActiveChecker periodically probes each backend and flips its alive bit.
 type ActiveChecker struct {
-	cfg    config.ActiveHealthConfig
-	pool   *backend.Pool
-	logger *slog.Logger
-	wg     sync.WaitGroup
+	cfg      config.ActiveHealthConfig
+	pool     *backend.Pool
+	logger   *slog.Logger
+	recorder *metrics.Recorder
+	wg       sync.WaitGroup
 }
 
-func NewActiveChecker(cfg config.ActiveHealthConfig, pool *backend.Pool, logger *slog.Logger) *ActiveChecker {
+func NewActiveChecker(cfg config.ActiveHealthConfig, pool *backend.Pool, logger *slog.Logger, recorder *metrics.Recorder) *ActiveChecker {
 	return &ActiveChecker{
-		cfg:    cfg,
-		pool:   pool,
-		logger: logger,
+		cfg:      cfg,
+		pool:     pool,
+		logger:   logger,
+		recorder: recorder,
 	}
 }
 
@@ -61,8 +64,8 @@ func (c *ActiveChecker) runForBackend(ctx context.Context, be *backend.Backend) 
 	defer c.wg.Done()
 
 	var jitter time.Duration
-	if max := c.cfg.Interval / 10; max > 0 {
-		jitter = time.Duration(rand.Int64N(int64(max)))
+	if jitterMax := c.cfg.Interval / 10; jitterMax > 0 {
+		jitter = time.Duration(rand.Int64N(int64(jitterMax)))
 	}
 	select {
 	case <-time.After(jitter):
@@ -87,7 +90,9 @@ func (c *ActiveChecker) runForBackend(ctx context.Context, be *backend.Backend) 
 		case <-ticker.C:
 		}
 
+		start := time.Now()
 		result := c.probe(ctx, client, probeURL)
+		c.recorder.ObserveHealthCheck(backendURL, result.ok, time.Since(start))
 		c.logger.Debug("probe", "backend", backendURL, "ok", result.ok, "status", result.status)
 
 		if result.ok {

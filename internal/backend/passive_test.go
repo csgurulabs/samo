@@ -3,19 +3,23 @@ package backend
 import (
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/techgurulabs/samo/internal/config"
+	"github.com/techgurulabs/samo/internal/telemetry/metrics"
 )
 
 func TestPassive_Disabled_NoOp(t *testing.T) {
 	t.Parallel()
 
 	be := mustBackend(t)
-	be.EnablePassive(config.PassiveHealthConfig{Enabled: false}, discardBackendLogger())
+	be.EnablePassive(config.PassiveHealthConfig{Enabled: false}, discardBackendLogger(), nil)
 	be.RecordResult(false)
 
 	if !be.Alive() {
@@ -132,6 +136,24 @@ func TestPassive_ConcurrentRecord_Race(t *testing.T) {
 	wg.Wait()
 }
 
+func TestPassive_Eject_RecordsMetric(t *testing.T) {
+	t.Parallel()
+
+	reg := metrics.New(func() []metrics.PoolEntry { return nil })
+	be := mustBackend(t)
+	be.passive = newPassiveTracker(passiveConfig(), time.Now)
+	be.recorder = reg.Recorder()
+
+	for i := 0; i < 10; i++ {
+		be.observe(true)
+	}
+
+	body := scrapeBackendMetrics(t, reg)
+	if want := `samo_passive_ejections_total{backend="http://127.0.0.1:10001"} 1`; !strings.Contains(body, want) {
+		t.Fatalf("metrics missing %q\n%s", want, body)
+	}
+}
+
 func mustBackend(t *testing.T) *Backend {
 	t.Helper()
 
@@ -147,6 +169,18 @@ func mustBackend(t *testing.T) *Backend {
 
 func discardBackendLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+func scrapeBackendMetrics(t *testing.T, reg *metrics.Registry) string {
+	t.Helper()
+
+	req := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	rr := httptest.NewRecorder()
+	reg.Handler().ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("metrics status = %d, want %d", rr.Code, http.StatusOK)
+	}
+	return rr.Body.String()
 }
 
 func passiveConfig() config.PassiveHealthConfig {

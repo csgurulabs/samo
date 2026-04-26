@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/techgurulabs/samo/internal/config"
@@ -20,12 +21,25 @@ type Server struct {
 	tlsEnabled      bool
 	certFile        string
 	keyFile         string
+	certPtr         atomic.Pointer[tls.Certificate]
 }
 
 // New creates a new HTTP server. proxyHandler handles all paths except /healthz.
-func New(cfg config.ServerConfig, logger *slog.Logger, proxyHandler http.Handler) *Server {
+func New(
+	cfg config.ServerConfig,
+	logger *slog.Logger,
+	proxyHandler http.Handler,
+	metricsHandler http.Handler,
+	metricsPath string,
+) (*Server, error) {
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", HealthHandler())
+	if metricsHandler != nil {
+		if metricsPath == "" || metricsPath == "/healthz" || metricsPath == "/" {
+			return nil, fmt.Errorf("invalid metrics path: %q", metricsPath)
+		}
+		mux.Handle(metricsPath, metricsHandler)
+	}
 	mux.Handle("/", proxyHandler)
 
 	srv := &http.Server{
@@ -41,13 +55,7 @@ func New(cfg config.ServerConfig, logger *slog.Logger, proxyHandler http.Handler
 		},
 		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
-	if cfg.TLS.Enabled {
-		srv.TLSConfig = &tls.Config{
-			MinVersion: parseMinVersion(cfg.TLS.MinVersion),
-		}
-	}
-
-	return &Server{
+	s := &Server{
 		srv:             srv,
 		logger:          logger,
 		shutdownTimeout: cfg.ShutdownTimeout,
@@ -55,6 +63,22 @@ func New(cfg config.ServerConfig, logger *slog.Logger, proxyHandler http.Handler
 		certFile:        cfg.TLS.CertFile,
 		keyFile:         cfg.TLS.KeyFile,
 	}
+
+	if cfg.TLS.Enabled {
+		cert, err := tls.LoadX509KeyPair(cfg.TLS.CertFile, cfg.TLS.KeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("load cert: %w", err)
+		}
+		s.certPtr.Store(&cert)
+		srv.TLSConfig = &tls.Config{
+			MinVersion: parseMinVersion(cfg.TLS.MinVersion),
+			GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+				return s.certPtr.Load(), nil
+			},
+		}
+	}
+
+	return s, nil
 }
 
 // Run starts the server and shuts it down gracefully when the context is canceled.
@@ -64,7 +88,7 @@ func (s *Server) Run(ctx context.Context) error {
 	go func() {
 		var err error
 		if s.tlsEnabled {
-			err = s.srv.ListenAndServeTLS(s.certFile, s.keyFile)
+			err = s.srv.ListenAndServeTLS("", "")
 		} else {
 			err = s.srv.ListenAndServe()
 		}
@@ -95,6 +119,16 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 
 	s.logger.Info("server stopped")
+	return nil
+}
+
+func (s *Server) ReloadCert(certFile, keyFile string) error {
+	cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+	if err != nil {
+		return fmt.Errorf("load cert: %w", err)
+	}
+	s.certPtr.Store(&cert)
+	s.logger.Info("tls certificate reloaded", "cert", certFile)
 	return nil
 }
 

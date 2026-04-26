@@ -65,6 +65,16 @@ func (c *Config) Validate() error {
 		errs = append(errs, errors.New("telemetry.log.format invalid: must be one of json, text"))
 	}
 
+	if c.Telemetry.Metrics.Enabled {
+		if !strings.HasPrefix(c.Telemetry.Metrics.Path, "/") {
+			errs = append(errs, errors.New("telemetry.metrics.path must start with /"))
+		}
+
+		if c.Telemetry.Metrics.Path == "/healthz" || c.Telemetry.Metrics.Path == "/" {
+			errs = append(errs, errors.New("telemetry.metrics.path must not collide with /healthz or /"))
+		}
+	}
+
 	if len(c.Backends) == 0 {
 		errs = append(errs, errors.New("backends: at least one required"))
 	}

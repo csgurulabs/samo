@@ -1,6 +1,6 @@
-# Samo — load test skeleton
+# Samo — load test
 
-Minimal vegeta-based baseline. M3 skelet — kengaytirilgan stsenariylar keyingi milestone'larda.
+Minimal vegeta-based baseline.
 
 ## Talablar
 
@@ -14,6 +14,12 @@ Minimal vegeta-based baseline. M3 skelet — kengaytirilgan stsenariylar keyingi
 
     make load-test
 
+M5 baseline stsenariy:
+
+    make demo-up
+    make load-test   # RATE=500 DURATION=30s default
+    make demo-down
+
 ## Parametrlar
 
 Default: 500 qps, 30 soniya, `GET /`. O'zgartirish:
@@ -22,5 +28,5 @@ Default: 500 qps, 30 soniya, `GET /`. O'zgartirish:
 
 ## Natija
 
-`docs/benchmarks/m3.md` faylida baseline hujjatlashtirilgan. Har run natijasi stdout'ga va
+`docs/benchmarks/m5.md` faylida M5 baseline hujjatlashtiriladi. Har run natijasi stdout'ga va
 `test/load/results/` papkasiga yoziladi (gitignored).

@@ -68,6 +68,8 @@ func defaultsMap() map[string]interface{} {
 		"server.shutdown_timeout":    cfg.Server.ShutdownTimeout,
 		"telemetry.log.level":        cfg.Telemetry.Log.Level,
 		"telemetry.log.format":       cfg.Telemetry.Log.Format,
+		"telemetry.metrics.enabled":  cfg.Telemetry.Metrics.Enabled,
+		"telemetry.metrics.path":     cfg.Telemetry.Metrics.Path,
 		"balancer":                   cfg.Balancer,
 	}
 }

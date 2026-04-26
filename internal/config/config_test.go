@@ -48,6 +48,14 @@ func TestDefaults_PopulatesNonZero(t *testing.T) {
 	if cfg.Telemetry.Log.Format == "" {
 		t.Fatal("expected telemetry.log.format to be populated")
 	}
+
+	if !cfg.Telemetry.Metrics.Enabled {
+		t.Fatal("expected telemetry.metrics.enabled to be true")
+	}
+
+	if cfg.Telemetry.Metrics.Path == "" {
+		t.Fatal("expected telemetry.metrics.path to be populated")
+	}
 }
 
 func TestDefaults_BalancerRoundRobin(t *testing.T) {
@@ -119,6 +127,39 @@ func TestDefaults_MatchesSpec(t *testing.T) {
 
 	if cfg.Server.TLS.MinVersion != "1.2" {
 		t.Fatalf("Server.TLS.MinVersion = %q, want %q", cfg.Server.TLS.MinVersion, "1.2")
+	}
+
+	if !cfg.Telemetry.Metrics.Enabled {
+		t.Fatal("Telemetry.Metrics.Enabled = false, want true")
+	}
+
+	if cfg.Telemetry.Metrics.Path != "/metrics" {
+		t.Fatalf("Telemetry.Metrics.Path = %q, want %q", cfg.Telemetry.Metrics.Path, "/metrics")
+	}
+}
+
+func TestDefaults_MetricsEnabled(t *testing.T) {
+	t.Parallel()
+
+	cfg := Defaults()
+	if !cfg.Telemetry.Metrics.Enabled {
+		t.Fatal("Telemetry.Metrics.Enabled = false, want true")
+	}
+	if cfg.Telemetry.Metrics.Path != "/metrics" {
+		t.Fatalf("Telemetry.Metrics.Path = %q, want /metrics", cfg.Telemetry.Metrics.Path)
+	}
+}
+
+func TestValidate_Metrics_Disabled_AllowsEmptyPath(t *testing.T) {
+	t.Parallel()
+
+	cfg := Defaults()
+	cfg.Backends = []BackendConfig{{URL: "http://127.0.0.1:10001", Weight: 1}}
+	cfg.Telemetry.Metrics.Enabled = false
+	cfg.Telemetry.Metrics.Path = ""
+
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v, want nil", err)
 	}
 }
 
@@ -219,6 +260,20 @@ func TestValidate(t *testing.T) {
 				cfg.Telemetry.Log.Level = "trace"
 			},
 			wantContain: "telemetry.log.level invalid",
+		},
+		{
+			name: "metrics path not starting slash",
+			mutate: func(cfg *Config) {
+				cfg.Telemetry.Metrics.Path = "metrics"
+			},
+			wantContain: "telemetry.metrics.path must start with /",
+		},
+		{
+			name: "metrics path healthz collision",
+			mutate: func(cfg *Config) {
+				cfg.Telemetry.Metrics.Path = "/healthz"
+			},
+			wantContain: "telemetry.metrics.path must not collide",
 		},
 		{
 			name: "no backends",

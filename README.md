@@ -16,7 +16,7 @@ Batafsil: [`docs/MVP-ROADMAP.md`](docs/MVP-ROADMAP.md).
 
 - Go 1.23+
 - Make
-- `golangci-lint` v1.62.0 (lint uchun)
+- `golangci-lint` v2.1.5 (lint uchun)
 
 ## Build
 

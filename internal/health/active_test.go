@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/backend"
-	"github.com/techgurulabs/samo/internal/config"
-	"github.com/techgurulabs/samo/internal/proxy"
-	"github.com/techgurulabs/samo/internal/telemetry/metrics"
+	"github.com/csgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/proxy"
+	"github.com/csgurulabs/samo/internal/telemetry/metrics"
 )
 
 func TestActiveChecker_Disabled_NoGoroutines(t *testing.T) {

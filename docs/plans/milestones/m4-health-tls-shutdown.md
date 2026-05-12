@@ -277,7 +277,7 @@ Quyidagilar executor uchun **qat'iy majburiy**. Noaniqlik â€” to'xtash sababi (Â
 | Docker + Compose v2          | `docker compose version`                     | demo update uchun                                             |
 | `openssl` (test cert uchun)  | `openssl version`                            | 3.x                                                           |
 | `make ci` main               | `git checkout main && make ci`               | pass                                                          |
-| Working dir                  | `pwd`                                        | `/Users/xbakhromjon/dev/techguru/samo`                        |
+| Working dir                  | `pwd`                                        | `/Users/xbakhromjon/dev/csguru/samo`                        |
 | Branch                       | `git status`                                 | clean; yangi branch `m4-health-tls-shutdown`                  |
 
 **Oldindan qabul qilingan qarorlar (pinned):**
@@ -398,7 +398,7 @@ to'ldirish.
        "sync"
        "time"
 
-       "github.com/techgurulabs/samo/internal/config"
+       "github.com/csgurulabs/samo/internal/config"
    )
 
    // passiveTracker records per-backend request outcomes in a fixed-size ring
@@ -607,7 +607,7 @@ shutdown.
    import (
        "context"
 
-       "github.com/techgurulabs/samo/internal/backend"
+       "github.com/csgurulabs/samo/internal/backend"
    )
 
    // Checker starts background probes against a Pool and flips Backend.alive.
@@ -630,8 +630,8 @@ shutdown.
        "sync"
        "time"
 
-       "github.com/techgurulabs/samo/internal/backend"
-       "github.com/techgurulabs/samo/internal/config"
+       "github.com/csgurulabs/samo/internal/backend"
+       "github.com/csgurulabs/samo/internal/config"
    )
 
    type ActiveChecker struct {

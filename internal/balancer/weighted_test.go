@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 func TestWeighted_DistributionMatchesWeights(t *testing.T) {

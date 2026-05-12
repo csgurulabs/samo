@@ -10,16 +10,16 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/techgurulabs/samo/internal/backend"
-	"github.com/techgurulabs/samo/internal/balancer"
-	"github.com/techgurulabs/samo/internal/config"
-	"github.com/techgurulabs/samo/internal/health"
-	"github.com/techgurulabs/samo/internal/proxy"
-	"github.com/techgurulabs/samo/internal/reload"
-	appruntime "github.com/techgurulabs/samo/internal/runtime"
-	"github.com/techgurulabs/samo/internal/server"
-	logpkg "github.com/techgurulabs/samo/internal/telemetry/log"
-	"github.com/techgurulabs/samo/internal/telemetry/metrics"
+	"github.com/csgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/balancer"
+	"github.com/csgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/health"
+	"github.com/csgurulabs/samo/internal/proxy"
+	"github.com/csgurulabs/samo/internal/reload"
+	appruntime "github.com/csgurulabs/samo/internal/runtime"
+	"github.com/csgurulabs/samo/internal/server"
+	logpkg "github.com/csgurulabs/samo/internal/telemetry/log"
+	"github.com/csgurulabs/samo/internal/telemetry/metrics"
 )
 
 func main() {

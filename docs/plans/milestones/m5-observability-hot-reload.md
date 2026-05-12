@@ -474,9 +474,9 @@ import (
     "context"
     "sync/atomic"
 
-    "github.com/techgurulabs/samo/internal/backend"
-    "github.com/techgurulabs/samo/internal/balancer"
-    "github.com/techgurulabs/samo/internal/health"
+    "github.com/csgurulabs/samo/internal/backend"
+    "github.com/csgurulabs/samo/internal/balancer"
+    "github.com/csgurulabs/samo/internal/health"
 )
 
 // Revision is an immutable snapshot of the application's mutable state.
@@ -532,14 +532,14 @@ import (
     "os/signal"
     "syscall"
 
-    "github.com/techgurulabs/samo/internal/backend"
-    "github.com/techgurulabs/samo/internal/balancer"
-    "github.com/techgurulabs/samo/internal/config"
-    "github.com/techgurulabs/samo/internal/health"
-    "github.com/techgurulabs/samo/internal/proxy"
-    "github.com/techgurulabs/samo/internal/runtime"
-    "github.com/techgurulabs/samo/internal/server"
-    "github.com/techgurulabs/samo/internal/telemetry/metrics"
+    "github.com/csgurulabs/samo/internal/backend"
+    "github.com/csgurulabs/samo/internal/balancer"
+    "github.com/csgurulabs/samo/internal/config"
+    "github.com/csgurulabs/samo/internal/health"
+    "github.com/csgurulabs/samo/internal/proxy"
+    "github.com/csgurulabs/samo/internal/runtime"
+    "github.com/csgurulabs/samo/internal/server"
+    "github.com/csgurulabs/samo/internal/telemetry/metrics"
 )
 
 // Reloader listens for SIGHUP and rebuilds Runtime revisions on demand.
@@ -846,7 +846,7 @@ Baseline scenariy nomi: `m5-baseline-rr-3backends-30s-500rps`. Raw vegeta report
 | `vegeta`                    | `vegeta -version`                             | v12.x (benchmark uchun)                                        |
 | `openssl`                   | `openssl version`                             | 3.x (TLS reload integration test fallback)                    |
 | `make ci` main              | `git checkout main && make ci`                | pass                                                           |
-| Working dir                 | `pwd`                                         | `/Users/xbakhromjon/dev/techguru/samo`                         |
+| Working dir                 | `pwd`                                         | `/Users/xbakhromjon/dev/csguru/samo`                         |
 | Branch                      | `git status`                                  | clean; yangi branch `m5-observability-hot-reload`              |
 | `prometheus/client_golang`  | `go list -m github.com/prometheus/client_golang 2>/dev/null` | mavjud emas — T1'da `go get` qo'shiladi          |
 

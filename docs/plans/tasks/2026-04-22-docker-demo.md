@@ -91,7 +91,7 @@ Executor boshlashdan oldin tekshiradi:
 | Docker Engine          | `docker version`                 | 24.0+                                       |
 | Docker Compose         | `docker compose version`         | v2.20+                                      |
 | Host port 8080         | `lsof -iTCP:8080 -sTCP:LISTEN`   | bo'sh (yoki oldindan samo o'chirilgan)      |
-| Working directory      | `pwd`                            | `/Users/xbakhromjon/dev/techguru/samo`      |
+| Working directory      | `pwd`                            | `/Users/xbakhromjon/dev/csguru/samo`      |
 
 **Noaniqlik bo'lsa** — executor **to'xtaydi** (§6 Escalation).
 
@@ -332,7 +332,7 @@ Task'lar tartibda bajariladi. Dependencies `[T-N]` ko'rinishida yoziladi.
 
    ## 2. Ishga tushirish
 
-       git clone https://github.com/techgurulabs/samo.git
+       git clone https://github.com/csgurulabs/samo.git
        cd samo
        make demo-up
 

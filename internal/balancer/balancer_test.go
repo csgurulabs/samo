@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/techgurulabs/samo/internal/backend"
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 func TestNew_UnknownName(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"io"
 	"log/slog"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 // New creates a configured slog logger.

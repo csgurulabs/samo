@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 // Server wraps http.Server with config and logging.

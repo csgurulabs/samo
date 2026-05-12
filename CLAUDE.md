@@ -31,9 +31,9 @@
 ## Brand
 
 - **Product nomi:** `samo` (O'zbekcha — "osmon")
-- **Brand (umbrella):** `techguru`
-- **Domen:** `samo.techguru.uz`
-- **GitHub:** `github.com/techgurulabs/samo`
+- **Brand (umbrella):** `csguru`
+- **Domen:** `samo.csguru.uz`
+- **GitHub:** `github.com/csgurulabs/samo`
 
 ---
 
@@ -185,8 +185,8 @@ yechimini ishlab chiqish"
 
 ## Hozirgi status
 
-- [x] GitHub remote (`github.com/techgurulabs/samo`) biriktirilgan
-- [ ] Domen `samo.techguru.uz` sozlanmagan
+- [x] GitHub remote (`github.com/csgurulabs/samo`) biriktirilgan
+- [ ] Domen `samo.csguru.uz` sozlanmagan
 - [x] Boshlang'ich design hujjatlari yozilgan (`docs/DESIGN.md`, `docs/MVP-ROADMAP.md`, ADR'lar)
 - [x] Repo yaratilgan
 - [ ] Diplom rahbari bilan mavzu tasdiqlanmagan

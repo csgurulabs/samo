@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/config"
-	"github.com/techgurulabs/samo/internal/telemetry/metrics"
+	"github.com/csgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/telemetry/metrics"
 )
 
 // Backend represents a single upstream target.

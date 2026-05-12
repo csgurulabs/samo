@@ -15,7 +15,7 @@
 
 M1 — Samo loyihasining poydevori. Bu milestone oxirida loyihada:
 
-- Working Go module (`github.com/techgurulabs/samo`)
+- Working Go module (`github.com/csgurulabs/samo`)
 - Ishga tushadigan binary (`./bin/samo -config configs/example.yaml`)
 - YAML config yuklovchi (koanf-based skeleton, ADR-0003)
 - Structured JSON logger (slog)
@@ -68,7 +68,7 @@ Milestone tayyor deb sanaladi, agar **barchasi** bajarilsa:
 - Self-health endpoint `GET /healthz`
 - Test strategiyasi hybrid: package/unit test'larda `httptest`, end-to-end wiring uchun alohida
   `//go:build integration` + real binary spawn
-- GitHub target `techgurulabs/samo`; T10 scope'i local workflow file'gacha, haqiqiy push va Actions verification R2
+- GitHub target `csgurulabs/samo`; T10 scope'i local workflow file'gacha, haqiqiy push va Actions verification R2
   escalation nuqtasi
 - Delivery modeli: bitta branch, bitta merge, har task alohida commit
 
@@ -85,7 +85,7 @@ Executor boshlashdan oldin quyidagilar tayyor bo'lishi kerak:
 | Make                   | `make --version`          | GNU Make 3.8+                                            |
 | `golangci-lint`        | `golangci-lint --version` | `v1.62.0` (CI ham shu versiya)                           |
 | GitHub CLI (ixtiyoriy) | `gh --version`            | CI debugging uchun                                       |
-| Working directory      | `pwd`                     | `/Users/xbakhromjon/dev/techguru/samo`                   |
+| Working directory      | `pwd`                     | `/Users/xbakhromjon/dev/csguru/samo`                   |
 | Git status             | `git status`              | clean tree; ish `m1-foundation` branch'ida olib boriladi |
 
 Agar `golangci-lint` mavjud bo'lmasa, quyidagi bilan o'rnatiladi:
@@ -98,7 +98,7 @@ go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.62.0
 
 | Element                   | Qiymat                                             | Manba                                                       |
 |---------------------------|----------------------------------------------------|-------------------------------------------------------------|
-| Module path               | `github.com/techgurulabs/samo`                     | `CLAUDE.md`                                                 |
+| Module path               | `github.com/csgurulabs/samo`                     | `CLAUDE.md`                                                 |
 | Go version (toolchain)    | `1.23`                                             | Bu plan                                                     |
 | Go version (go directive) | `1.23`                                             | Bu plan                                                     |
 | HTTP library              | `net/http`                                         | [ADR-0002](../../adr/0002-http-library-choice.md)           |
@@ -137,7 +137,7 @@ lari ko'rsatilgan.
 
 **Steps:**
 
-1. `go mod init github.com/techgurulabs/samo` bajarish
+1. `go mod init github.com/csgurulabs/samo` bajarish
 2. `go.mod` ichida `go 1.23` direktiv ekanligini tekshirish; yo'q bo'lsa qo'shish
 3. Quyidagi katalog va placeholder fayllarni yaratish (agar mavjud bo'lsa, tekshirish yetarli):
 
@@ -520,7 +520,7 @@ telemetry:
 
 ```makefile
 BINARY      := samo
-MODULE      := github.com/techgurulabs/samo
+MODULE      := github.com/csgurulabs/samo
 VERSION     ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS     := -s -w -X main.Version=$(VERSION)
 PKG         := ./...
@@ -725,7 +725,7 @@ jobs:
 - GitHub'ga push'dan keyin CI uchta job (lint, test, build) yashil
 - `build` job'idagi smoke step `-version` to'g'ri chiqarishi
 
-**Eslatma:** Remote target `git@github.com:techgurulabs/samo.git`. T10 scope'i shu milestone'da **local file** yaratish
+**Eslatma:** Remote target `git@github.com:csgurulabs/samo.git`. T10 scope'i shu milestone'da **local file** yaratish
 bilan cheklanadi; haqiqiy `git push` va GitHub Actions run'ini ko'rish network/push bosqichi bo'lib, escalation
 nuqtasi (§7 R2).
 
@@ -933,7 +933,7 @@ Executor quyidagi hollarda **to'xtab, foydalanuvchiga murojaat qiladi**:
 | #  | Hodisa                                                                                | Aksiya                                                                               |
 |----|---------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
 | R1 | koanf v2 latest API plan namunalariga mos kelmasa                                     | To'xtat, API mismatch'ni xabar qil, yangi versiya bilan kelishish so'ra              |
-| R2 | `techgurulabs/samo` remote'iga push yoki GitHub Actions verification bajarib bo'lmasa | T10 faylini lokal yaratib qo'y, push/remote verification step'ni skip qil, xabar qil |
+| R2 | `csgurulabs/samo` remote'iga push yoki GitHub Actions verification bajarib bo'lmasa | T10 faylini lokal yaratib qo'y, push/remote verification step'ni skip qil, xabar qil |
 | R3 | Go 1.23 environment'da mavjud emas                                                    | To'xtat, Go version qo'llab-quvvatlash uchun plan yangilanishini so'ra               |
 | R4 | `make ci` pass qilsa-da, haqiqiy GitHub CI fail bo'lsa                                | Log'ni yig'ib xabar qil, fix strategiyasi so'ra                                      |
 | R5 | Task bajarilayotganda plan'da yozilmagan fayl kerak bo'lsa                            | To'xtat, plan update so'ra                                                           |

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"sync/atomic"
 
-	"github.com/techgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/backend"
 )
 
 // RoundRobin picks the next alive backend using an atomic counter.

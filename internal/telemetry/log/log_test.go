@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 func TestNew_JSON_Info(t *testing.T) {

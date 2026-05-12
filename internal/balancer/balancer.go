@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/techgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/backend"
 )
 
 // ErrNoAliveBackends is returned by Balancer.Next when no backend in the pool is alive.

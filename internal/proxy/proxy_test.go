@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/backend"
-	"github.com/techgurulabs/samo/internal/balancer"
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/balancer"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 func TestHandler_ForwardsToBackend(t *testing.T) {

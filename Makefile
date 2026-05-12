@@ -1,5 +1,5 @@
 BINARY      := samo
-MODULE      := github.com/techgurulabs/samo
+MODULE      := github.com/csgurulabs/samo
 VERSION     ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS     := -s -w -X main.Version=$(VERSION)
 PKG         := ./...

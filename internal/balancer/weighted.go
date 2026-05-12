@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/techgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/backend"
 )
 
 // Weighted implements smooth Weighted Round Robin (Nginx algorithm).

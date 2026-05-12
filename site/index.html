@@ -445,17 +445,13 @@
       <li><a href="#architecture">Arxitektura</a></li>
       <li><a href="#install">Install</a></li>
       <li><a href="#config">Config</a></li>
-      <li><a href="https://github.com/techgurulabs/samo" target="_blank" rel="noopener">GitHub ↗</a></li>
+      <li><a href="https://github.com/csgurulabs/samo" target="_blank" rel="noopener">GitHub ↗</a></li>
     </ul>
   </div>
 </nav>
 
 <header class="hero">
   <div class="wrap">
-    <div class="eyebrow">
-      <span class="dot"></span>
-      <span>M5 · Go'da yozilgan</span>
-    </div>
     <h1>L7 HTTP load balancer.<br/><span class="accent">Ortiqcha narsa yo'q.</span></h1>
     <p class="lead">
       Samo — kichik va tez HTTP reverse proxy. Round-robin, least-connections,
@@ -468,14 +464,14 @@
         Boshlash
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h8M9 4l4 4-4 4"/></svg>
       </a>
-      <a class="btn btn-ghost" href="https://github.com/techgurulabs/samo" target="_blank" rel="noopener">
+      <a class="btn btn-ghost" href="https://github.com/csgurulabs/samo" target="_blank" rel="noopener">
         <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.69-.01-1.36-2.22.48-2.69-1.07-2.69-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.7 7.7 0 014 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.19 0 .21.15.46.55.38A8 8 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
         GitHub'da ko'rish
       </a>
     </div>
 
     <!-- Hero terminal -->
-    <div class="code inline" data-code="curl -fsSL https://samo.techguru.uz/install.sh | sh">
+    <div class="code inline" data-code="curl -fsSL https://samo.csguru.uz/install.sh | sh">
       <div class="code-head">
         <div class="dots"><span></span><span></span><span></span></div>
         <span class="label">~/samo</span>
@@ -484,7 +480,7 @@
           <span>copy</span>
         </button>
       </div>
-<pre><span class="prompt">$</span><span class="tk-cmd">curl</span> <span class="tk-flag">-fsSL</span> https://samo.techguru.uz/install.sh <span class="tk-op">|</span> sh</pre>
+<pre><span class="prompt">$</span><span class="tk-cmd">curl</span> <span class="tk-flag">-fsSL</span> https://samo.csguru.uz/install.sh <span class="tk-op">|</span> sh</pre>
     </div>
   </div>
 </header>
@@ -572,7 +568,7 @@
 
     <!-- install script -->
     <div class="tab-panel active" data-panel="script">
-      <div class="code" data-code="curl -fsSL https://samo.techguru.uz/install.sh | sh
+      <div class="code" data-code="curl -fsSL https://samo.csguru.uz/install.sh | sh
 samo -version">
         <div class="code-head">
           <div class="dots"><span></span><span></span><span></span></div>
@@ -582,14 +578,14 @@ samo -version">
             <span>copy</span>
           </button>
         </div>
-<pre><span class="prompt">$</span><span class="tk-cmd">curl</span> <span class="tk-flag">-fsSL</span> https://samo.techguru.uz/install.sh <span class="tk-op">|</span> sh
+<pre><span class="prompt">$</span><span class="tk-cmd">curl</span> <span class="tk-flag">-fsSL</span> https://samo.csguru.uz/install.sh <span class="tk-op">|</span> sh
 <span class="prompt">$</span><span class="tk-cmd">samo</span> <span class="tk-flag">-version</span></pre>
       </div>
     </div>
 
     <!-- source -->
     <div class="tab-panel" data-panel="src">
-      <div class="code" data-code="git clone https://github.com/techgurulabs/samo.git
+      <div class="code" data-code="git clone https://github.com/csgurulabs/samo.git
 cd samo
 make build
 ./bin/samo -config configs/example.yaml">
@@ -601,7 +597,7 @@ make build
             <span>copy</span>
           </button>
         </div>
-<pre><span class="prompt">$</span><span class="tk-cmd">git</span> clone <span class="tk-host">https://github.com/techgurulabs/samo.git</span>
+<pre><span class="prompt">$</span><span class="tk-cmd">git</span> clone <span class="tk-host">https://github.com/csgurulabs/samo.git</span>
 <span class="prompt">$</span><span class="tk-cmd">cd</span> samo
 <span class="prompt">$</span><span class="tk-cmd">make</span> build
 <span class="prompt">$</span><span class="tk-cmd">./bin/samo</span> <span class="tk-flag">-config</span> configs/example.yaml</pre>
@@ -610,7 +606,7 @@ make build
 
     <!-- compose -->
     <div class="tab-panel" data-panel="compose">
-      <div class="code" data-code="git clone https://github.com/techgurulabs/samo.git
+      <div class="code" data-code="git clone https://github.com/csgurulabs/samo.git
 cd samo
 make demo-up">
         <div class="code-head">
@@ -622,7 +618,7 @@ make demo-up">
           </button>
         </div>
 <pre><span class="tk-cmt"># samo + 3 echo backend ishga tushadi</span>
-<span class="prompt">$</span><span class="tk-cmd">git</span> clone <span class="tk-host">https://github.com/techgurulabs/samo.git</span>
+<span class="prompt">$</span><span class="tk-cmd">git</span> clone <span class="tk-host">https://github.com/csgurulabs/samo.git</span>
 <span class="prompt">$</span><span class="tk-cmd">cd</span> samo
 <span class="prompt">$</span><span class="tk-cmd">make</span> demo-up</pre>
       </div>
@@ -739,7 +735,7 @@ telemetry:
       <span>$ samo — MIT License</span>
     </div>
     <div class="right">
-      <a href="https://github.com/techgurulabs/samo" target="_blank" rel="noopener">github.com/techgurulabs/samo</a>
+      <a href="https://github.com/csgurulabs/samo" target="_blank" rel="noopener">github.com/csgurulabs/samo</a>
       <span style="color:var(--border-strong)">|</span>
       <span>Bakhrom tomonidan qurildi · <a href="https://csguru.uz" target="_blank" rel="noopener">csguru.uz</a></span>
     </div>

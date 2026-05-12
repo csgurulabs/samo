@@ -11,7 +11,7 @@
 
 ## 2. Ishga tushirish
 
-    git clone https://github.com/techgurulabs/samo.git
+    git clone https://github.com/csgurulabs/samo.git
     cd samo
     make demo-up
 

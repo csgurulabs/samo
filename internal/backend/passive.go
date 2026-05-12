@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 // passiveTracker records per-backend request outcomes in a fixed-size ring

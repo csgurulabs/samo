@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 func TestRoundRobin_EmptyPool(t *testing.T) {

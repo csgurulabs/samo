@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"sync"
 
-	"github.com/techgurulabs/samo/internal/config"
-	"github.com/techgurulabs/samo/internal/telemetry/metrics"
+	"github.com/csgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/telemetry/metrics"
 )
 
 // ErrEmptyPool is returned by NewPool if no backends are provided.

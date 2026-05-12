@@ -5,7 +5,7 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/techgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/backend"
 )
 
 // IPHash maps a client IP to a backend via FNV-1a % alive_count.

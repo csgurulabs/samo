@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-repo="${SAMO_REPO:-github.com/techgurulabs/samo}"
+repo="${SAMO_REPO:-github.com/csgurulabs/samo}"
 version="${SAMO_VERSION:-latest}"
 install_dir="${SAMO_INSTALL_DIR:-$HOME/.local/bin}"
 
@@ -23,16 +23,16 @@ usage() {
 Samo installer
 
 Usage:
-  curl -fsSL https://samo.techguru.uz/install.sh | sh
+  curl -fsSL https://samo.csguru.uz/install.sh | sh
 
 Environment:
   SAMO_VERSION      Go module version, tag, branch, or latest. Default: latest
   SAMO_INSTALL_DIR  Destination directory. Default: $HOME/.local/bin
-  SAMO_REPO         Module path. Default: github.com/techgurulabs/samo
+  SAMO_REPO         Module path. Default: github.com/csgurulabs/samo
 
 Examples:
-  curl -fsSL https://samo.techguru.uz/install.sh | SAMO_VERSION=main sh
-  curl -fsSL https://samo.techguru.uz/install.sh | SAMO_INSTALL_DIR=/usr/local/bin sh
+  curl -fsSL https://samo.csguru.uz/install.sh | SAMO_VERSION=main sh
+  curl -fsSL https://samo.csguru.uz/install.sh | SAMO_INSTALL_DIR=/usr/local/bin sh
 USAGE
 }
 

@@ -1,4 +1,4 @@
-module github.com/techgurulabs/samo
+module github.com/csgurulabs/samo
 
 go 1.23.0
 

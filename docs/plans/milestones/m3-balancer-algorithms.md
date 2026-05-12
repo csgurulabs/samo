@@ -130,7 +130,7 @@ Milestone tayyor deb sanaladi, agar **barchasi** bajarilsa:
 | `vegeta` CLI                 | `vegeta --version`                           | `v12.x` (`go install github.com/tsenart/vegeta/v12@latest`)   |
 | Docker + Compose v2          | `docker compose version`                     | benchmark uchun demo stack ishlatiladi                        |
 | `make ci` main               | `git checkout main && make ci`               | pass                                                          |
-| Working dir                  | `pwd`                                        | `/Users/xbakhromjon/dev/techguru/samo`                        |
+| Working dir                  | `pwd`                                        | `/Users/xbakhromjon/dev/csguru/samo`                        |
 | Branch                       | `git status`                                 | clean; yangi branch `m3-balancer-algorithms` yaratish         |
 
 **Oldindan qabul qilingan qarorlar (pinned):**
@@ -252,7 +252,7 @@ Task'lar **tartibda**. Dependencies task ID'lar bilan.
    import (
        "net/http"
 
-       "github.com/techgurulabs/samo/internal/backend"
+       "github.com/csgurulabs/samo/internal/backend"
    )
 
    // LeastConn picks the alive backend with the smallest active connection count.
@@ -372,7 +372,7 @@ Task'lar **tartibda**. Dependencies task ID'lar bilan.
        "net/http"
        "sync"
 
-       "github.com/techgurulabs/samo/internal/backend"
+       "github.com/csgurulabs/samo/internal/backend"
    )
 
    // Weighted implements smooth Weighted Round Robin (Nginx algorithm).
@@ -499,7 +499,7 @@ Task'lar **tartibda**. Dependencies task ID'lar bilan.
        "net"
        "net/http"
 
-       "github.com/techgurulabs/samo/internal/backend"
+       "github.com/csgurulabs/samo/internal/backend"
    )
 
    // IPHash maps a client IP to a backend via FNV-1a % alive_count.

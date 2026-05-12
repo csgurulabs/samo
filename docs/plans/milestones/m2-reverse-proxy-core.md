@@ -114,7 +114,7 @@ Executor boshlashdan oldin tekshiradi:
 | Make                     | `make --version`                         | GNU Make 3.8+                                        |
 | `golangci-lint`          | `golangci-lint --version`                | `v1.62.0`                                            |
 | `make ci` (main)         | `git checkout main && make ci`           | pass                                                 |
-| Working directory        | `pwd`                                    | `/Users/xbakhromjon/dev/techguru/samo`               |
+| Working directory        | `pwd`                                    | `/Users/xbakhromjon/dev/csguru/samo`               |
 | Branch                   | `git status`                             | clean; yangi branch `m2-reverse-proxy-core` yaratish |
 
 **Oldindan qabul qilingan qarorlar (pinned):**
@@ -338,7 +338,7 @@ dagi post-`Unmarshal` loop'ni olib tashlashni talab qilsa — to'xtat, planda ya
        "net/url"
        "sync"
 
-       "github.com/techgurulabs/samo/internal/config"
+       "github.com/csgurulabs/samo/internal/config"
    )
 
    // ErrEmptyPool is returned by NewPool if no backends are provided.
@@ -433,7 +433,7 @@ dagi post-`Unmarshal` loop'ni olib tashlashni talab qilsa — to'xtat, planda ya
        "fmt"
        "net/http"
 
-       "github.com/techgurulabs/samo/internal/backend"
+       "github.com/csgurulabs/samo/internal/backend"
    )
 
    // ErrNoAliveBackends is returned by Balancer.Next when no backend in the pool is alive.
@@ -466,7 +466,7 @@ dagi post-`Unmarshal` loop'ni olib tashlashni talab qilsa — to'xtat, planda ya
        "net/http"
        "sync/atomic"
 
-       "github.com/techgurulabs/samo/internal/backend"
+       "github.com/csgurulabs/samo/internal/backend"
    )
 
    // RoundRobin picks the next alive backend using an atomic counter.
@@ -555,7 +555,7 @@ holatlarini hal qiladi, log yozadi.
        "log/slog"
        "net/http"
 
-       "github.com/techgurulabs/samo/internal/balancer"
+       "github.com/csgurulabs/samo/internal/balancer"
    )
 
    // Handler builds an http.Handler that balances requests across the pool.
@@ -697,9 +697,9 @@ hamma boshqa yo'l proxy handler'ga o'tadi.
 1. `cmd/samo/main.go`'ni yangilash. Import'larga qo'shish:
 
    ```go
-   "github.com/techgurulabs/samo/internal/backend"
-   "github.com/techgurulabs/samo/internal/balancer"
-   "github.com/techgurulabs/samo/internal/proxy"
+   "github.com/csgurulabs/samo/internal/backend"
+   "github.com/csgurulabs/samo/internal/balancer"
+   "github.com/csgurulabs/samo/internal/proxy"
    ```
 
 2. `main()` ichida, `logger` yaratilgandan keyin (server.New chaqirilgunicha):

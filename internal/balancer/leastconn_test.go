@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 func TestLeastConn_PicksBackendWithMinConns(t *testing.T) {

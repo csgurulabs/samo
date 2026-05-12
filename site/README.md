@@ -1,6 +1,6 @@
 # Samo installation page
 
-Static deploy-ready page for `samo.techguru.uz`.
+Static deploy-ready page for `samo.csguru.uz`.
 
 ## Preview
 
@@ -34,11 +34,11 @@ The installation command shown on the page expects `install.sh` to be available
 from the site root:
 
 ```sh
-curl -fsSL https://samo.techguru.uz/install.sh | sh
+curl -fsSL https://samo.csguru.uz/install.sh | sh
 ```
 
 The script installs Samo with Go:
 
 ```sh
-GOBIN="$HOME/.local/bin" go install github.com/techgurulabs/samo/cmd/samo@latest
+GOBIN="$HOME/.local/bin" go install github.com/csgurulabs/samo/cmd/samo@latest
 ```

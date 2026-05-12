@@ -4,9 +4,9 @@ import (
 	"context"
 	"sync/atomic"
 
-	"github.com/techgurulabs/samo/internal/backend"
-	"github.com/techgurulabs/samo/internal/balancer"
-	"github.com/techgurulabs/samo/internal/health"
+	"github.com/csgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/balancer"
+	"github.com/csgurulabs/samo/internal/health"
 )
 
 // Revision is an immutable snapshot of the application's mutable state.

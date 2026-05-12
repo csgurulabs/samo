@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/backend"
-	"github.com/techgurulabs/samo/internal/balancer"
-	"github.com/techgurulabs/samo/internal/config"
-	"github.com/techgurulabs/samo/internal/health"
-	"github.com/techgurulabs/samo/internal/proxy"
-	appruntime "github.com/techgurulabs/samo/internal/runtime"
-	"github.com/techgurulabs/samo/internal/server"
+	"github.com/csgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/balancer"
+	"github.com/csgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/health"
+	"github.com/csgurulabs/samo/internal/proxy"
+	appruntime "github.com/csgurulabs/samo/internal/runtime"
+	"github.com/csgurulabs/samo/internal/server"
 )
 
 func TestReloadOnce_NewBackend_AppliedToRuntime(t *testing.T) {

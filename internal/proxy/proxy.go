@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/balancer"
-	"github.com/techgurulabs/samo/internal/telemetry/metrics"
+	"github.com/csgurulabs/samo/internal/balancer"
+	"github.com/csgurulabs/samo/internal/telemetry/metrics"
 )
 
 // Handler builds an http.Handler that balances requests across the pool.

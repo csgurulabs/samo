@@ -3,7 +3,7 @@ package reload
 import (
 	"reflect"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 func diffNonReloadable(oldCfg, newCfg *config.Config) []string {

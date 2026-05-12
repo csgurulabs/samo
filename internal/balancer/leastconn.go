@@ -3,7 +3,7 @@ package balancer
 import (
 	"net/http"
 
-	"github.com/techgurulabs/samo/internal/backend"
+	"github.com/csgurulabs/samo/internal/backend"
 )
 
 // LeastConn picks the alive backend with the smallest active connection count.

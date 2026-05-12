@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/config"
-	"github.com/techgurulabs/samo/internal/telemetry/metrics"
+	"github.com/csgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/telemetry/metrics"
 )
 
 func TestPassive_Disabled_NoOp(t *testing.T) {

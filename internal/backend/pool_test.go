@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 func TestNewPool_Empty(t *testing.T) {

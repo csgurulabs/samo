@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/techgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/config"
 )
 
 var nopHandler http.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

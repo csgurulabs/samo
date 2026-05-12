@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Samo — Go'da yozilgan L7 HTTP load balancer</title>
+<meta name="description" content="Samo — Go'da yozilgan L7 HTTP reverse proxy va load balancer. Health checks, TLS termination, hot reload va Prometheus metrics tayyor." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0d0e;
+    --bg-elev: #111315;
+    --bg-code: #0f1112;
+    --border: #1f2326;
+    --border-strong: #2a2f33;
+    --fg: #e8eaed;
+    --fg-dim: #a4a9ad;
+    --fg-muted: #6b7075;
+    --accent: #50fa7b;
+    --accent-dim: rgba(80, 250, 123, 0.12);
+    --accent-line: rgba(80, 250, 123, 0.35);
+    --red: #ff6b6b;
+    --yellow: #f5d76e;
+    --blue: #82aaff;
+    --purple: #c39bff;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection { background: var(--accent); color: #0b0d0e; }
+
+  a { color: var(--fg); text-decoration: none; }
+  a:hover { color: var(--accent); }
+
+  /* ─── Layout ─────────────────────────────────────────── */
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  /* ─── Nav ────────────────────────────────────────────── */
+  nav.top {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(11, 13, 14, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  nav.top .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  .brand .prompt { color: var(--accent); }
+  .brand .cursor {
+    display: inline-block;
+    width: 8px;
+    height: 14px;
+    background: var(--accent);
+    margin-left: 2px;
+    transform: translateY(2px);
+    animation: blink 1.1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  nav.top ul {
+    display: flex;
+    gap: 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+    color: var(--fg-dim);
+  }
+  nav.top ul a { color: var(--fg-dim); }
+  nav.top ul a:hover { color: var(--fg); }
+
+  /* ─── Hero ───────────────────────────────────────────── */
+  .hero {
+    padding: 96px 0 64px;
+  }
+  .hero .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--fg-muted);
+    padding: 5px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    margin-bottom: 28px;
+  }
+  .hero .eyebrow .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .hero h1 {
+    font-size: clamp(44px, 7vw, 76px);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    font-weight: 600;
+    margin: 0 0 24px;
+  }
+  .hero h1 .accent { color: var(--accent); }
+  .hero p.lead {
+    font-size: 20px;
+    color: var(--fg-dim);
+    max-width: 620px;
+    margin: 0 0 40px;
+    line-height: 1.5;
+  }
+
+  .cta-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 48px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 11px 18px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: transform 0.06s ease, background 0.15s ease, border-color 0.15s ease;
+    text-decoration: none;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: var(--accent);
+    color: #07140b;
+    font-weight: 600;
+  }
+  .btn-primary:hover { background: #6dffa0; color: #07140b; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--fg);
+    border-color: var(--border-strong);
+  }
+  .btn-ghost:hover { border-color: var(--fg-dim); color: var(--fg); }
+  .btn svg { width: 14px; height: 14px; }
+
+  /* ─── Code block ─────────────────────────────────────── */
+  .code {
+    position: relative;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    line-height: 1.65;
+    overflow: hidden;
+  }
+  .code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.015);
+  }
+  .code-head .dots {
+    display: flex; gap: 6px;
+  }
+  .code-head .dots span {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #2a2f33;
+  }
+  .code-head .label {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--fg-muted);
+    letter-spacing: 0.02em;
+  }
+  .copy-btn {
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--fg-dim);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .copy-btn:hover { color: var(--fg); border-color: var(--fg-muted); }
+  .copy-btn.copied { color: var(--accent); border-color: var(--accent-line); background: var(--accent-dim); }
+  .copy-btn svg { width: 12px; height: 12px; }
+
+  .code pre {
+    margin: 0;
+    padding: 16px 18px;
+    overflow-x: auto;
+    color: var(--fg);
+    white-space: pre;
+    tab-size: 2;
+  }
+  .code pre.compact { padding: 14px 18px; }
+
+  /* hero inline code — single-line with $ prompt */
+  .code.inline pre {
+    padding: 14px 18px;
+  }
+  .code.inline .prompt { color: var(--accent); user-select: none; margin-right: 8px; }
+
+  /* syntax tokens */
+  .tk-cmt  { color: var(--fg-muted); font-style: italic; }
+  .tk-str  { color: #c3e88d; }
+  .tk-key  { color: var(--accent); }
+  .tk-num  { color: var(--yellow); }
+  .tk-bool { color: var(--purple); }
+  .tk-flag { color: var(--blue); }
+  .tk-cmd  { color: var(--fg); font-weight: 500; }
+  .tk-op   { color: var(--fg-muted); }
+  .tk-host { color: #c39bff; }
+
+  /* ─── Section scaffold ───────────────────────────────── */
+  section.block { padding: 72px 0; border-top: 1px solid var(--border); }
+  section.block:first-of-type { border-top: none; }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 36px;
+  }
+  .section-head .num {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+  .section-head h2 {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  .section-head .sub {
+    margin-left: auto;
+    font-size: 13.5px;
+    color: var(--fg-muted);
+  }
+
+  /* ─── Features ───────────────────────────────────────── */
+  .features {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .feat {
+    background: var(--bg-elev);
+    padding: 28px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .feat .tag {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--accent);
+    letter-spacing: 0.04em;
+  }
+  .feat h3 {
+    font-size: 16.5px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .feat p {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--fg-dim);
+    line-height: 1.55;
+  }
+
+  /* ─── Architecture ───────────────────────────────────── */
+  details.arch {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  details.arch summary {
+    cursor: pointer;
+    padding: 18px 22px;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    color: var(--fg-dim);
+    transition: color 0.15s ease;
+  }
+  details.arch summary::-webkit-details-marker { display: none; }
+  details.arch summary:hover { color: var(--fg); }
+  details.arch summary .caret {
+    display: inline-block;
+    transition: transform 0.2s ease;
+    color: var(--fg-muted);
+  }
+  details.arch[open] summary .caret { transform: rotate(90deg); }
+  details.arch .arch-body {
+    padding: 0 22px 22px;
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+  }
+  details.arch pre.diagram {
+    margin: 0 0 16px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--fg);
+    overflow-x: auto;
+    padding: 18px;
+    background: var(--bg-code);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  details.arch .arch-body p {
+    margin: 14px 2px 0;
+    font-size: 14.5px;
+    color: var(--fg-dim);
+  }
+  details.arch .arch-body p .accent {
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 13.5px;
+  }
+
+  /* ─── Tabs ───────────────────────────────────────────── */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    background: transparent;
+    border: none;
+    color: var(--fg-muted);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 10px 14px;
+    cursor: pointer;
+    border-bottom: 1.5px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .tab:hover { color: var(--fg-dim); }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ─── Footer ─────────────────────────────────────────── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 40px 0 56px;
+    margin-top: 32px;
+  }
+  footer .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--fg-muted);
+  }
+  footer a { color: var(--fg-dim); }
+  footer a:hover { color: var(--accent); }
+  footer .left, footer .right { display: flex; gap: 20px; align-items: center; }
+
+  /* ─── Responsive ─────────────────────────────────────── */
+  @media (max-width: 720px) {
+    .wrap { padding: 0 20px; }
+    nav.top ul { display: none; }
+    .hero { padding: 64px 0 48px; }
+    .features { grid-template-columns: 1fr; }
+    .section-head { flex-wrap: wrap; }
+    .section-head .sub { margin-left: 0; width: 100%; }
+    .code pre { font-size: 12.5px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <div class="brand">
+      <span class="prompt">$</span>
+      <span>samo</span>
+      <span class="cursor" aria-hidden="true"></span>
+    </div>
+    <ul>
+      <li><a href="#features">Imkoniyatlar</a></li>
+      <li><a href="#architecture">Arxitektura</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a href="#config">Config</a></li>
+      <li><a href="https://github.com/techgurulabs/samo" target="_blank" rel="noopener">GitHub ↗</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">
+      <span class="dot"></span>
+      <span>M5 · Go'da yozilgan</span>
+    </div>
+    <h1>L7 HTTP load balancer.<br/><span class="accent">Ortiqcha narsa yo'q.</span></h1>
+    <p class="lead">
+      Samo — kichik va tez HTTP reverse proxy. Round-robin, least-connections,
+      weighted va IP-hash balancing, active va passive health checks, TLS
+      termination, hot reload va Prometheus metrics — hammasi shu.
+    </p>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#install">
+        Boshlash
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h8M9 4l4 4-4 4"/></svg>
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/techgurulabs/samo" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.69-.01-1.36-2.22.48-2.69-1.07-2.69-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.7 7.7 0 014 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.19 0 .21.15.46.55.38A8 8 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub'da ko'rish
+      </a>
+    </div>
+
+    <!-- Hero terminal -->
+    <div class="code inline" data-code="curl -fsSL https://samo.techguru.uz/install.sh | sh">
+      <div class="code-head">
+        <div class="dots"><span></span><span></span><span></span></div>
+        <span class="label">~/samo</span>
+        <button class="copy-btn" data-copy>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-5A1.5 1.5 0 003 3.5v6A1.5 1.5 0 004.5 11H6"/></svg>
+          <span>copy</span>
+        </button>
+      </div>
+<pre><span class="prompt">$</span><span class="tk-cmd">curl</span> <span class="tk-flag">-fsSL</span> https://samo.techguru.uz/install.sh <span class="tk-op">|</span> sh</pre>
+    </div>
+  </div>
+</header>
+
+<!-- ─── Features ─── -->
+<section class="block" id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="num">01 / IMKONIYATLAR</span>
+      <h2>Nima qiladi</h2>
+      <span class="sub">To'rtta ish, puxta.</span>
+    </div>
+
+    <div class="features">
+      <div class="feat">
+        <span class="tag">// proxy</span>
+        <h3>Smart balancing bilan reverse proxy</h3>
+        <p>Round-robin, least-connections, weighted va IP-hash strategiyalari YAML orqali tanlanadi.</p>
+      </div>
+      <div class="feat">
+        <span class="tag">// health</span>
+        <h3>Active va passive health checks</h3>
+        <p>Backend'lar interval bo'yicha tekshiriladi, nosog'lom targetlar live trafficdan quarantine qilinadi.</p>
+      </div>
+      <div class="feat">
+        <span class="tag">// ops</span>
+        <h3>TLS, graceful shutdown, hot reload</h3>
+        <p>Backends, balancing, health settings, log level va TLS certs SIGHUP orqali reload qilinadi.</p>
+      </div>
+      <div class="feat">
+        <span class="tag">// observability</span>
+        <h3>Prometheus + structured logs</h3>
+        <p>RED metrics <code style="font-family:var(--mono);font-size:13px;color:var(--accent)">/metrics</code> endpointida, loglar esa JSON formatda chiqadi.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── Architecture ─── -->
+<section class="block" id="architecture">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="num">02 / ARXITEKTURA</span>
+      <h2>So'rov qanday oqadi</h2>
+      <span class="sub">Kichik runtime, almashuvchi revision.</span>
+    </div>
+
+    <details class="arch" open>
+      <summary>
+        <span><span class="caret">▸</span> &nbsp;Listener → Health / Metrics → Balancer → Backend Pool</span>
+        <span style="color:var(--fg-muted);font-size:12px;">diagram</span>
+      </summary>
+      <div class="arch-body">
+<pre class="diagram">  ┌──────────┐    ┌──────────────┐    ┌──────────┐    ┌──────────────┐
+  │ Listener │───▶│ healthz /    │───▶│ Balancer │───▶│ Backend Pool │
+  │  :8080   │    │ metrics      │    │ RR / LC  │    │ srv-a srv-b  │
+  │  TLS opt │    │ local paths  │    │ WRR / IP │    │ srv-c …      │
+  └──────────┘    └──────────────┘    └──────────┘    └──────────────┘
+       ▲                                      │                  │
+       │                                      ▼                  ▼
+       │                               ┌──────────────┐   ┌──────────────┐
+       └───────────────────────────────│  Hot reload  │   │ Health probe │
+                                       │  SIGHUP      │   │  /healthz    │
+                                       └──────────────┘   └──────────────┘</pre>
+        <p>Samo YAML config'ni o'qiydi, runtime revision quradi va reloadable qismlarni <span class="accent">SIGHUP</span> paytida atomic swap qiladi. Validation fail bo'lsa, eski revision ishlashda davom etadi.</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- ─── Install ─── -->
+<section class="block" id="install">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="num">03 / INSTALL</span>
+      <h2>Ishga tushirish</h2>
+      <span class="sub">Bittasini tanlang.</span>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" role="tab" data-tab="script">Install script</button>
+      <button class="tab" role="tab" data-tab="src">Source'dan build</button>
+      <button class="tab" role="tab" data-tab="compose">Docker Compose</button>
+    </div>
+
+    <!-- install script -->
+    <div class="tab-panel active" data-panel="script">
+      <div class="code" data-code="curl -fsSL https://samo.techguru.uz/install.sh | sh
+samo -version">
+        <div class="code-head">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="label">bash</span>
+          <button class="copy-btn" data-copy>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-5A1.5 1.5 0 003 3.5v6A1.5 1.5 0 004.5 11H6"/></svg>
+            <span>copy</span>
+          </button>
+        </div>
+<pre><span class="prompt">$</span><span class="tk-cmd">curl</span> <span class="tk-flag">-fsSL</span> https://samo.techguru.uz/install.sh <span class="tk-op">|</span> sh
+<span class="prompt">$</span><span class="tk-cmd">samo</span> <span class="tk-flag">-version</span></pre>
+      </div>
+    </div>
+
+    <!-- source -->
+    <div class="tab-panel" data-panel="src">
+      <div class="code" data-code="git clone https://github.com/techgurulabs/samo.git
+cd samo
+make build
+./bin/samo -config configs/example.yaml">
+        <div class="code-head">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="label">bash</span>
+          <button class="copy-btn" data-copy>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-5A1.5 1.5 0 003 3.5v6A1.5 1.5 0 004.5 11H6"/></svg>
+            <span>copy</span>
+          </button>
+        </div>
+<pre><span class="prompt">$</span><span class="tk-cmd">git</span> clone <span class="tk-host">https://github.com/techgurulabs/samo.git</span>
+<span class="prompt">$</span><span class="tk-cmd">cd</span> samo
+<span class="prompt">$</span><span class="tk-cmd">make</span> build
+<span class="prompt">$</span><span class="tk-cmd">./bin/samo</span> <span class="tk-flag">-config</span> configs/example.yaml</pre>
+      </div>
+    </div>
+
+    <!-- compose -->
+    <div class="tab-panel" data-panel="compose">
+      <div class="code" data-code="git clone https://github.com/techgurulabs/samo.git
+cd samo
+make demo-up">
+        <div class="code-head">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span class="label">bash</span>
+          <button class="copy-btn" data-copy>
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-5A1.5 1.5 0 003 3.5v6A1.5 1.5 0 004.5 11H6"/></svg>
+            <span>copy</span>
+          </button>
+        </div>
+<pre><span class="tk-cmt"># samo + 3 echo backend ishga tushadi</span>
+<span class="prompt">$</span><span class="tk-cmd">git</span> clone <span class="tk-host">https://github.com/techgurulabs/samo.git</span>
+<span class="prompt">$</span><span class="tk-cmd">cd</span> samo
+<span class="prompt">$</span><span class="tk-cmd">make</span> demo-up</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── Config ─── -->
+<section class="block" id="config">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="num">04 / CONFIG</span>
+      <h2>Ishlaydigan <code style="font-family:var(--mono);font-size:.85em;color:var(--accent)">samo.yaml</code></h2>
+      <span class="sub">Copy, paste, ishga tushiring.</span>
+    </div>
+
+    <div class="code" data-code="server:
+  listen: &quot;:8080&quot;
+  read_header_timeout: 5s
+  read_timeout: 30s
+  write_timeout: 30s
+  idle_timeout: 120s
+  shutdown_timeout: 30s
+
+balancer: leastconn
+
+backends:
+  - url: &quot;http://10.0.0.11:9000&quot;
+    weight: 2
+  - url: &quot;http://10.0.0.12:9000&quot;
+    weight: 1
+  - url: &quot;http://10.0.0.13:9000&quot;
+    weight: 1
+
+health:
+  active:
+    enabled: true
+    path: /healthz
+    interval: 5s
+    timeout: 2s
+    healthy_threshold: 2
+    unhealthy_threshold: 3
+    expected_status: 200
+  passive:
+    enabled: true
+    window_size: 20
+    min_samples: 10
+    threshold: 0.5
+    ejection_duration: 30s
+
+telemetry:
+  log:
+    level: info
+    format: json
+  metrics:
+    enabled: true
+    path: /metrics">
+      <div class="code-head">
+        <div class="dots"><span></span><span></span><span></span></div>
+        <span class="label">configs/samo.yaml</span>
+        <button class="copy-btn" data-copy>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 009.5 2h-5A1.5 1.5 0 003 3.5v6A1.5 1.5 0 004.5 11H6"/></svg>
+          <span>copy</span>
+        </button>
+      </div>
+<pre><span class="tk-key">server:</span>
+  <span class="tk-key">listen:</span> <span class="tk-str">":8080"</span>
+  <span class="tk-key">read_header_timeout:</span> <span class="tk-num">5s</span>
+  <span class="tk-key">read_timeout:</span> <span class="tk-num">30s</span>
+  <span class="tk-key">write_timeout:</span> <span class="tk-num">30s</span>
+  <span class="tk-key">idle_timeout:</span> <span class="tk-num">120s</span>
+  <span class="tk-key">shutdown_timeout:</span> <span class="tk-num">30s</span>
+
+<span class="tk-key">balancer:</span> <span class="tk-str">leastconn</span>
+
+<span class="tk-key">backends:</span>
+  - <span class="tk-key">url:</span> <span class="tk-str">"http://10.0.0.11:9000"</span>
+    <span class="tk-key">weight:</span> <span class="tk-num">2</span>
+  - <span class="tk-key">url:</span> <span class="tk-str">"http://10.0.0.12:9000"</span>
+    <span class="tk-key">weight:</span> <span class="tk-num">1</span>
+  - <span class="tk-key">url:</span> <span class="tk-str">"http://10.0.0.13:9000"</span>
+    <span class="tk-key">weight:</span> <span class="tk-num">1</span>
+
+<span class="tk-key">health:</span>
+  <span class="tk-key">active:</span>
+    <span class="tk-key">enabled:</span> <span class="tk-bool">true</span>
+    <span class="tk-key">path:</span> <span class="tk-str">/healthz</span>
+    <span class="tk-key">interval:</span> <span class="tk-num">5s</span>
+    <span class="tk-key">timeout:</span> <span class="tk-num">2s</span>
+    <span class="tk-key">healthy_threshold:</span> <span class="tk-num">2</span>
+    <span class="tk-key">unhealthy_threshold:</span> <span class="tk-num">3</span>
+    <span class="tk-key">expected_status:</span> <span class="tk-num">200</span>
+  <span class="tk-key">passive:</span>
+    <span class="tk-key">enabled:</span> <span class="tk-bool">true</span>
+    <span class="tk-key">window_size:</span> <span class="tk-num">20</span>
+    <span class="tk-key">min_samples:</span> <span class="tk-num">10</span>
+    <span class="tk-key">threshold:</span> <span class="tk-num">0.5</span>
+    <span class="tk-key">ejection_duration:</span> <span class="tk-num">30s</span>
+
+<span class="tk-key">telemetry:</span>
+  <span class="tk-key">log:</span>
+    <span class="tk-key">level:</span> <span class="tk-str">info</span>
+    <span class="tk-key">format:</span> <span class="tk-str">json</span>
+  <span class="tk-key">metrics:</span>
+    <span class="tk-key">enabled:</span> <span class="tk-bool">true</span>
+    <span class="tk-key">path:</span> <span class="tk-str">/metrics</span></pre>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="left">
+      <span>$ samo — MIT License</span>
+    </div>
+    <div class="right">
+      <a href="https://github.com/techgurulabs/samo" target="_blank" rel="noopener">github.com/techgurulabs/samo</a>
+      <span style="color:var(--border-strong)">|</span>
+      <span>Bakhrom tomonidan qurildi · <a href="https://csguru.uz" target="_blank" rel="noopener">csguru.uz</a></span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // ─── Tabs ─────────────────────────────────────────────
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.tab;
+      const tabsRoot = btn.parentElement.parentElement;
+      tabsRoot.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === btn));
+      tabsRoot.querySelectorAll('.tab-panel').forEach(p => {
+        p.classList.toggle('active', p.dataset.panel === key);
+      });
+    });
+  });
+
+  // ─── Copy buttons ─────────────────────────────────────
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const root = btn.closest('.code');
+      const text = root.dataset.code || root.querySelector('pre').innerText;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (e) {
+        // fallback
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      const label = btn.querySelector('span');
+      const orig = label.textContent;
+      btn.classList.add('copied');
+      label.textContent = 'copied';
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        label.textContent = orig;
+      }, 1400);
+    });
+  });
+</script>
+</body>
+</html>

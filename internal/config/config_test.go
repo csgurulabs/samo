@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -520,4 +521,81 @@ func validTLSConfig(t *testing.T) *Config {
 		t.Fatalf("os.WriteFile() error = %v", err)
 	}
 	return cfg
+}
+
+func writeYAML(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "samo.yaml")
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	return path
+}
+
+const middlewaresBase = `
+backends:
+  - url: "http://127.0.0.1:10001"
+`
+
+func TestLoader_Middlewares_DefaultWhenAbsent(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := New(writeYAML(t, middlewaresBase)).Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !reflect.DeepEqual(cfg.Middlewares, DefaultMiddlewares()) {
+		t.Fatalf("Middlewares = %+v, want %+v", cfg.Middlewares, DefaultMiddlewares())
+	}
+}
+
+func TestLoader_Middlewares_FromFile(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := New(writeYAML(t, middlewaresBase+`
+middlewares:
+  - name: requestid
+  - name: ratelimit
+    config:
+      rps: 100
+      burst: 200
+`)).Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if len(cfg.Middlewares) != 2 || cfg.Middlewares[0].Name != "requestid" || cfg.Middlewares[1].Name != "ratelimit" {
+		t.Fatalf("Middlewares = %+v, want [requestid ratelimit]", cfg.Middlewares)
+	}
+	if cfg.Middlewares[0].Config != nil {
+		t.Fatalf("requestid config = %v, want nil", cfg.Middlewares[0].Config)
+	}
+	rl := cfg.Middlewares[1].Config
+	if rl["rps"] != 100 || rl["burst"] != 200 {
+		t.Fatalf("ratelimit config = %v, want rps=100 burst=200", rl)
+	}
+}
+
+func TestLoader_Middlewares_EmptyListDisablesChain(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := New(writeYAML(t, middlewaresBase+"middlewares: []\n")).Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if len(cfg.Middlewares) != 0 {
+		t.Fatalf("Middlewares = %+v, want empty", cfg.Middlewares)
+	}
+}
+
+func TestValidate_Middlewares_NameRequired(t *testing.T) {
+	t.Parallel()
+
+	cfg := Defaults()
+	cfg.Backends = []BackendConfig{{URL: "http://127.0.0.1:10001", Weight: 1}}
+	cfg.Middlewares = []MiddlewareConfig{{Name: "logging"}, {Name: " "}}
+
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), "middlewares[1].name: required") {
+		t.Fatalf("Validate() error = %v, want middlewares[1].name required", err)
+	}
 }

@@ -171,6 +171,7 @@ func TestDiffNonReloadable_AllWarnings(t *testing.T) {
 	newCfg.Server.TLS.MinVersion = "1.3"
 	newCfg.Telemetry.Log.Format = "text"
 	newCfg.Telemetry.Metrics.Path = "/prometheus"
+	newCfg.Middlewares = []config.MiddlewareConfig{{Name: "recovery"}}
 
 	warns := diffNonReloadable(oldCfg, &newCfg)
 	for _, want := range []string{
@@ -182,6 +183,7 @@ func TestDiffNonReloadable_AllWarnings(t *testing.T) {
 		"server.tls.min_version change requires restart, ignored",
 		"telemetry.log.format change requires restart, ignored",
 		"telemetry.metrics change requires restart, ignored",
+		"middlewares change requires restart, ignored",
 	} {
 		if !containsString(warns, want) {
 			t.Fatalf("warnings missing %q: %#v", want, warns)

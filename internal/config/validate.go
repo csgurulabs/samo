@@ -171,5 +171,11 @@ func (c *Config) Validate() error {
 		}
 	}
 
+	for i, m := range c.Middlewares {
+		if strings.TrimSpace(m.Name) == "" {
+			errs = append(errs, fmt.Errorf("middlewares[%d].name: required", i))
+		}
+	}
+
 	return errors.Join(errs...)
 }

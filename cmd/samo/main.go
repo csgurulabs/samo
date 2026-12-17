@@ -14,6 +14,7 @@ import (
 	"github.com/csgurulabs/samo/internal/balancer"
 	"github.com/csgurulabs/samo/internal/config"
 	"github.com/csgurulabs/samo/internal/health"
+	"github.com/csgurulabs/samo/internal/middleware"
 	"github.com/csgurulabs/samo/internal/proxy"
 	"github.com/csgurulabs/samo/internal/reload"
 	appruntime "github.com/csgurulabs/samo/internal/runtime"
@@ -72,6 +73,7 @@ func main() {
 	})
 	recorder := reg.Recorder()
 	recorder.SetBuildInfo(Version)
+	metrics.SetDefault(recorder)
 
 	upstreamErrH := proxy.UpstreamErrorHandler(logger)
 	pool, err := backend.NewPool(cfg.Backends, upstreamErrH, cfg.Health.Passive, logger, recorder)
@@ -96,7 +98,14 @@ func main() {
 			return nil
 		}
 		return rev.Balancer
-	}, logger, recorder)
+	}, logger)
+
+	chain, err := middleware.BuildChain(middlewareConfigs(cfg.Middlewares), proxyHandler)
+	if err != nil {
+		logger.Error("middleware chain init failed", "err", err)
+		os.Exit(1)
+	}
+	logger.Info("middleware chain ready", "middlewares", middlewareNames(cfg.Middlewares))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 
@@ -117,7 +126,7 @@ func main() {
 		metricsHandler = reg.Handler()
 	}
 
-	srv, err := server.New(cfg.Server, logger, proxyHandler, metricsHandler, metricsPath)
+	srv, err := server.New(cfg.Server, logger, chain, metricsHandler, metricsPath)
 	if err != nil {
 		logger.Error("server init failed", "err", err)
 		os.Exit(1)

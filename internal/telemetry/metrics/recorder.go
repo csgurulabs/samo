@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"sync/atomic"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -15,7 +16,33 @@ type Recorder struct {
 	healthCheckLatency *prometheus.HistogramVec
 	reloadTotal        *prometheus.CounterVec
 	passiveEjections   *prometheus.CounterVec
+	inFlight           prometheus.Gauge
 	buildInfo          *prometheus.GaugeVec
+}
+
+var defaultRecorder atomic.Pointer[Recorder]
+
+// SetDefault makes r the recorder returned by Default. main calls it once,
+// before the middleware chain is built.
+func SetDefault(r *Recorder) { defaultRecorder.Store(r) }
+
+// Default returns the recorder set by SetDefault, or nil (a no-op recorder).
+func Default() *Recorder { return defaultRecorder.Load() }
+
+// IncInFlight marks a request as entering the middleware chain.
+func (r *Recorder) IncInFlight() {
+	if r == nil {
+		return
+	}
+	r.inFlight.Inc()
+}
+
+// DecInFlight marks a request as leaving the middleware chain.
+func (r *Recorder) DecInFlight() {
+	if r == nil {
+		return
+	}
+	r.inFlight.Dec()
 }
 
 func (r *Recorder) ObserveRequest(backend, method string, status int, dur time.Duration) {

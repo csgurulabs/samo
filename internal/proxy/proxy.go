@@ -4,15 +4,18 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/csgurulabs/samo/internal/balancer"
-	"github.com/csgurulabs/samo/internal/telemetry/metrics"
+	"github.com/csgurulabs/samo/internal/middleware/mwctx"
 )
 
 // Handler builds an http.Handler that balances requests across the pool.
 // logger is used for warn/error log lines; must be non-nil.
-func Handler(getBalancer func() balancer.Balancer, logger *slog.Logger, recorder *metrics.Recorder) http.Handler {
+//
+// Request logging and metrics live in the middleware chain around this
+// handler (internal/middleware); the handler only reports the chosen
+// backend to it through mwctx.
+func Handler(getBalancer func() balancer.Balancer, logger *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b := getBalancer()
 		if b == nil {
@@ -21,7 +24,6 @@ func Handler(getBalancer func() balancer.Balancer, logger *slog.Logger, recorder
 			return
 		}
 
-		start := time.Now()
 		be, err := b.Next(r)
 		if err != nil {
 			if errors.Is(err, balancer.ErrNoAliveBackends) {
@@ -46,11 +48,10 @@ func Handler(getBalancer func() balancer.Balancer, logger *slog.Logger, recorder
 			return
 		}
 
+		mwctx.From(r.Context()).SetBackend(be.URL().String())
 		be.IncConns()
 		defer be.DecConns()
-		sr := &statusRecorder{ResponseWriter: w}
-		be.ServeHTTP(sr, r)
-		recorder.ObserveRequest(be.URL().String(), r.Method, sr.Status(), time.Since(start))
+		be.ServeHTTP(w, r)
 	})
 }
 

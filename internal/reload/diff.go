@@ -35,6 +35,9 @@ func diffNonReloadable(oldCfg, newCfg *config.Config) []string {
 	if oldCfg.Telemetry.Log.Format != newCfg.Telemetry.Log.Format {
 		warns = append(warns, "telemetry.log.format change requires restart, ignored")
 	}
+	if !reflect.DeepEqual(oldCfg.Middlewares, newCfg.Middlewares) {
+		warns = append(warns, "middlewares change requires restart, ignored")
+	}
 	if !reflect.DeepEqual(oldCfg.Telemetry.Metrics, newCfg.Telemetry.Metrics) {
 		warns = append(warns, "telemetry.metrics change requires restart, ignored")
 	}

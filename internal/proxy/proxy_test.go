@@ -16,6 +16,7 @@ import (
 	"github.com/csgurulabs/samo/internal/backend"
 	"github.com/csgurulabs/samo/internal/balancer"
 	"github.com/csgurulabs/samo/internal/config"
+	"github.com/csgurulabs/samo/internal/middleware/mwctx"
 )
 
 func TestHandler_ForwardsToBackend(t *testing.T) {
@@ -251,6 +252,47 @@ func TestHandler_TracksActiveConns(t *testing.T) {
 	}
 }
 
+func TestHandler_ReportsBackendToMiddlewares(t *testing.T) {
+	t.Parallel()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	t.Cleanup(upstream.Close)
+
+	pool := mustPool(t, []config.BackendConfig{{URL: upstream.URL, Weight: 1}}, io.Discard)
+	handler := handlerForBalancer(balancer.NewRoundRobin(pool), slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	rr := httptest.NewRecorder()
+	w, req, info := mwctx.Ensure(rr, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+	handler.ServeHTTP(w, req)
+
+	if info.Backend != upstream.URL {
+		t.Fatalf("Info.Backend = %q, want %q", info.Backend, upstream.URL)
+	}
+	if info.Status() != http.StatusAccepted {
+		t.Fatalf("Info.Status() = %d, want %d", info.Status(), http.StatusAccepted)
+	}
+}
+
+func TestHandler_WorksWithoutMiddlewareContext(t *testing.T) {
+	t.Parallel()
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(upstream.Close)
+
+	pool := mustPool(t, []config.BackendConfig{{URL: upstream.URL, Weight: 1}}, io.Discard)
+	handler := handlerForBalancer(balancer.NewRoundRobin(pool), slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rr.Code)
+	}
+}
+
 func mustPool(t *testing.T, cfgs []config.BackendConfig, logWriter io.Writer) *backend.Pool {
 	t.Helper()
 
@@ -264,7 +306,7 @@ func mustPool(t *testing.T, cfgs []config.BackendConfig, logWriter io.Writer) *b
 }
 
 func handlerForBalancer(b balancer.Balancer, logger *slog.Logger) http.Handler {
-	return Handler(func() balancer.Balancer { return b }, logger, nil)
+	return Handler(func() balancer.Balancer { return b }, logger)
 }
 
 func assertRange(t *testing.T, got, minValue, maxValue int, label string) {

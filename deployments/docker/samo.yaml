@@ -33,6 +33,18 @@ health:
     threshold: 0.5
     ejection_duration: 30s
 
+# Middleware zanjiri (ADR-0001). Tartib muhim: birinchisi so'rovni birinchi
+# ko'radi. Kalit yozilmasa default: logging, metrics, recovery.
+middlewares:
+  - name: logging
+  - name: metrics
+  - name: recovery
+  # - name: requestid        # X-Request-ID qo'shadi va logga yozadi
+  # - name: ratelimit        # token bucket, limitdan oshsa 429
+  #   config:
+  #     rps: 100
+  #     burst: 200
+
 telemetry:
   log:
     level: info

@@ -9,6 +9,21 @@ type Config struct {
 	Balancer  string          `koanf:"balancer"`
 	Backends  []BackendConfig `koanf:"backends"`
 	Health    HealthConfig    `koanf:"health"`
+	// Middlewares is the request chain, outermost first. When the key is
+	// absent from the file the loader uses DefaultMiddlewares.
+	Middlewares []MiddlewareConfig `koanf:"middlewares"`
+}
+
+// MiddlewareConfig is one entry of the `middlewares:` list: a registered
+// middleware name and its own options.
+type MiddlewareConfig struct {
+	Name   string         `koanf:"name"`
+	Config map[string]any `koanf:"config"`
+}
+
+// DefaultMiddlewares is the MVP chain: logging, metrics, recovery.
+func DefaultMiddlewares() []MiddlewareConfig {
+	return []MiddlewareConfig{{Name: "logging"}, {Name: "metrics"}, {Name: "recovery"}}
 }
 
 // ServerConfig contains HTTP server settings.

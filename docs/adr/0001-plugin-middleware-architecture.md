@@ -1,6 +1,6 @@
 # ADR-0001: Plugin / middleware arxitekturasi
 
-- **Status:** Proposed
+- **Status:** Accepted — implemented 2026-12-17 (see §8)
 - **Sana:** 2026-04-21
 - **Muallif:** Bakhrom
 - **Bog'liq:** [`DESIGN.md §4.3`](../DESIGN.md), [`DESIGN.md §7`](../DESIGN.md), `CLAUDE.md`
@@ -274,3 +274,31 @@ MVP M1 (Oy 1) da amalga oshiriladi:
 - [Go net/http middleware pattern](https://pkg.go.dev/net/http) — standard idiom
 - [Caddy middleware architecture](https://caddyserver.com/docs/extending-caddy) — shunga o'xshash registry-based yondashuv
 - [Envoy filter chain](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/http/http_filters) — gRPC ext-filter konsepsiyasi (post-MVP reference)
+
+---
+
+## 8. Implementatsiya (2026-12-17)
+
+Variant A qanday yozilgan bo'lsa shunday amalga oshirildi; farqlari:
+
+- **Registry tipi.** `middleware.Registry` (mutex bilan) + paket darajasidagi default registry.
+  `Register`/`Build`/`BuildChain` default registry'ga yo'naltiriladi; testlar global holatni
+  ifloslantirmaslik uchun `NewRegistry()` ishlatadi. `Register` bo'sh nom, nil factory va
+  takror nomda panic qiladi; `Build` noma'lum nomda mavjud nomlar ro'yxati bilan xato qaytaradi.
+- **MW context (§6 ochiq savol).** `internal/middleware/mwctx`: har so'rovga bitta `Info`
+  (tanlangan backend, request ID, javob statusi) va bitta status yozuvchi wrapper. `BuildChain`
+  uni eng tashqi qatlamda biriktiradi, proxy `SetBackend` bilan backend nomini yozadi.
+- **Per-middleware config (§3.5).** `middleware.Decode` — mapstructure, `koanf` teglari,
+  noma'lum kalit xato, string → son/duration qabul qilinadi.
+- **Bog'liqliklar.** `Factory` imzosi o'zgarmadi (`func(cfg map[string]any)`); logger
+  `slog.Default()`dan, metrics recorder `metrics.Default()`dan olinadi (`main` ikkalasini zanjir
+  qurilishidan oldin o'rnatadi).
+- **Metrikalar proxy'dan chiqarildi.** `samo_requests_total` va `samo_request_duration_seconds`
+  endi `metrics` middleware'da; `samo_requests_in_flight` qo'shildi; backend tanlanmagan so'rovlar
+  `backend="none"`.
+- **Middleware'lar:** `logging`, `metrics`, `recovery` (default zanjir, `middlewares` kaliti
+  yo'q bo'lsa), `requestid`, `ratelimit` (`golang.org/x/time/rate`, global token bucket).
+- **Hot reload.** `middlewares` o'zgarishi restart talab qiladi — SIGHUP'da warning.
+- **Blank import nazorati.** `cmd/samo/imports.go` + `imports_test.go`
+  (`TestAllMiddlewaresImported`): `internal/middleware/*` paketi import qilinmasa test yiqiladi.
+

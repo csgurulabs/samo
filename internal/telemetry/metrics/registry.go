@@ -50,6 +50,10 @@ func New(poolSnapshot func() []PoolEntry) *Registry {
 		Name: "samo_passive_ejections_total",
 		Help: "Total passive backend ejections.",
 	}, []string{"backend"})
+	inFlight := prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "samo_requests_in_flight",
+		Help: "Requests currently passing through the middleware chain.",
+	})
 	buildInfo := prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "samo_build_info",
 		Help: "Build information. Always 1.",
@@ -62,6 +66,7 @@ func New(poolSnapshot func() []PoolEntry) *Registry {
 		healthCheckLatency,
 		reloadTotal,
 		passiveEjections,
+		inFlight,
 		buildInfo,
 		newPoolCollector(poolSnapshot),
 	)
@@ -75,6 +80,7 @@ func New(poolSnapshot func() []PoolEntry) *Registry {
 			healthCheckLatency: healthCheckLatency,
 			reloadTotal:        reloadTotal,
 			passiveEjections:   passiveEjections,
+			inFlight:           inFlight,
 			buildInfo:          buildInfo,
 		},
 	}

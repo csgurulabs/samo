@@ -9,6 +9,7 @@
 - [x] M3 — Balancer algorithms: leastconn, weighted, iphash + benchmark skeleton
 - [x] M4 — Health (active+passive), TLS termination, graceful shutdown
 - [x] M5 — Prometheus metrics, config hot reload, TLS cert reload, baseline benchmark
+- [x] Middleware zanjiri (ADR-0001): registry, `logging`, `metrics`, `recovery`, `requestid`, `ratelimit`
 
 Batafsil: [`docs/MVP-ROADMAP.md`](docs/MVP-ROADMAP.md).
 
@@ -60,6 +61,40 @@ Konfiguratsiya: [`configs/example.yaml`](configs/example.yaml) ichidagi `health:
 Min versiya `1.2` yoki `1.3`. `SIGHUP` paytida cert/key fayllari qayta o'qiladi va yangi
 TLS handshake'lar yangi sertifikatni oladi.
 
+## Middleware zanjiri
+
+So'rov proxy'ga yetguncha `middlewares:` ro'yxatidagi middleware'lardan o'tadi. Tartib muhim:
+birinchi yozilgani so'rovni birinchi ko'radi va javobni oxirgi qaytaradi. Kalit yozilmasa default
+zanjir — `logging`, `metrics`, `recovery`; `middlewares: []` zanjirni o'chiradi.
+
+```yaml
+middlewares:
+  - name: requestid      # X-Request-ID: kelganini saqlaydi yoki yaratadi
+  - name: logging        # har so'rovga bitta JSON log qatori
+  - name: metrics        # samo_requests_total, ..._duration_seconds, ..._in_flight
+  - name: recovery       # panic -> 500 + error log
+  - name: ratelimit      # token bucket, limitdan oshsa 429
+    config:
+      rps: 100
+      burst: 200
+```
+
+| Nom | `config:` | Default |
+|---|---|---|
+| `logging` | `level`: debug/info/warn/error | `info` |
+| `metrics` | — | — |
+| `recovery` | — | — |
+| `requestid` | `header` | `X-Request-ID` |
+| `ratelimit` | `rps` (majburiy, > 0), `burst` | `burst` = `rps` yaxlitlab |
+
+Noma'lum nom yoki `config:` ichida noto'g'ri kalit bo'lsa Samo ishga tushmaydi va sababini aytadi.
+`middlewares` o'zgarishi restart talab qiladi (SIGHUP'da warning bilan ignor qilinadi).
+
+Yangi middleware qo'shish yadroga tegmaydi: `internal/middleware/<nom>/` paketida `init()` ichida
+`middleware.Register("<nom>", New)`, keyin `cmd/samo/imports.go`'ga blank import (unutilsa
+`TestAllMiddlewaresImported` yiqiladi). Backend nomi, request ID va status middleware'lar orasida
+`internal/middleware/mwctx` orqali uzatiladi. Qaror: [`docs/adr/0001-plugin-middleware-architecture.md`](docs/adr/0001-plugin-middleware-architecture.md).
+
 ## Metrics
 
 `telemetry.metrics.enabled: true` (default) bilan Samo `/metrics` endpoint'ida Prometheus
@@ -67,6 +102,11 @@ formatda metrika chiqaradi:
 
 - `samo_requests_total{backend,method,status}`
 - `samo_request_duration_seconds{backend,method}`
+- `samo_requests_in_flight`
+
+So'rov metrikalarini `metrics` middleware yozadi. Backend tanlanmagan so'rovlar (503, 429)
+`backend="none"` bilan sanaladi.
+
 - `samo_backend_up{backend}` va `samo_active_connections{backend}`
 - `samo_healthcheck_total{backend,result}` va `samo_healthcheck_duration_seconds{backend}`
 - `samo_config_reload_total{status}`, `samo_passive_ejections_total{backend}`
@@ -78,7 +118,7 @@ Path konfiguratsiya: `telemetry.metrics.path` (default `/metrics`).
 
 `kill -HUP <pid>` Samo config faylini qayta o'qiydi. Reloadable: `backends`, `balancer`,
 `health.*`, `telemetry.log.level`, `server.tls.cert_file`/`key_file`. Boshqa o'zgarishlar
-(`server.listen`, timeout'lar, `server.tls.enabled`, metrics path) restart talab qiladi va warning
+(`server.listen`, timeout'lar, `server.tls.enabled`, metrics path, `middlewares`) restart talab qiladi va warning
 bilan ignor qilinadi.
 
 Config validate fail bo'lsa eski config saqlanadi va `samo_config_reload_total{status="fail"}`

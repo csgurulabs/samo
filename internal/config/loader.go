@@ -42,6 +42,10 @@ func (l *Loader) Load() (*Config, error) {
 		return nil, fmt.Errorf("config: unmarshal: %w", err)
 	}
 
+	if !k.Exists("middlewares") {
+		cfg.Middlewares = DefaultMiddlewares()
+	}
+
 	for i := range cfg.Backends {
 		if cfg.Backends[i].Weight == 0 {
 			cfg.Backends[i].Weight = 1
